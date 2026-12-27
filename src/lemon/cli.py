@@ -49,12 +49,17 @@ def main() -> None:
     sub = p.add_subparsers(dest="command", required=True)
     sub.add_parser("models", help="download the speech models")
     sub.add_parser("worker", help="wait for calls and answer them")
+    sub.add_parser("bench", help="measure if this machine is fast enough")
     c = sub.add_parser("clone", help="make a voice from a recording of your own voice")
     c.add_argument("recording")
     c.add_argument("out")
     a = p.parse_args()
     if a.command == "clone":
         clone(a.recording, a.out)
+    elif a.command == "bench":
+        from .bench import run
+
+        run()
     else:
         {"models": models, "worker": worker}[a.command]()
 
