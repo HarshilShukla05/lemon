@@ -1,0 +1,74 @@
+"""Lemon's voice: Pocket TTS speaks while it is still thinking of the rest of the sentence, on the CPU."""
+
+import asyncio
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import torch
+from livekit.agents import DEFAULT_API_CONNECT_OPTIONS, APIConnectOptions, tts, utils
+from pocket_tts import TTSModel
+
+VOICE_FILE = ".safetensors"
+
+
+class Pocket(tts.TTS):
+    def __init__(self, *, language: str = "english", voice: str = "alba") -> None:
+        path = Path(voice)
+        saved = path.suffix == VOICE_FILE
+        if not saved and (path.suffix or path.exists()):
+            raise ValueError(f"'{voice}' is not a saved voice. Make one with: lemon clone {voice} my-voice{VOICE_FILE}")
+        if saved and not path.is_file():
+            raise FileNotFoundError(f"There is no voice at {path}")
+        self._model = TTSModel.load_model(language=language)
+        super().__init__(
+            capabilities=tts.TTSCapabilities(streaming=False), sample_rate=self._model.sample_rate, num_channels=1
+        )
+        self._voice = self._model.get_state_for_audio_prompt(path if saved else voice)
+        # One thread: the model speaks one sentence at a time, in order.
+        self._thread = ThreadPoolExecutor(1, thread_name_prefix="voice")
+
+    @property
+    def model(self) -> str:
+        return "pocket-tts"
+
+    @property
+    def provider(self) -> str:
+        return "local"
+
+    def warm_up(self) -> None:
+        """The first sentence is slow. Say it to nobody, before a caller waits for it."""
+        for _ in self._model.generate_audio_stream(self._voice, "Hello."):
+            pass
+
+    def synthesize(self, text: str, *, conn_options: APIConnectOptions = DEFAULT_API_CONNECT_OPTIONS) -> "_Sentence":
+        return _Sentence(tts=self, input_text=text, conn_options=conn_options)
+
+    async def aclose(self) -> None:
+        self._thread.shutdown(wait=False, cancel_futures=True)
+
+
+class _Sentence(tts.ChunkedStream):
+    _tts: Pocket
+
+    async def _run(self, output_emitter: tts.AudioEmitter) -> None:
+        output_emitter.initialize(
+            request_id=utils.shortuuid(),
+            sample_rate=self._tts.sample_rate,
+            num_channels=1,
+            mime_type="audio/pcm",
+            frame_size_ms=80,  # the model makes 80 ms at a time, so nothing waits in a buffer
+        )
+        loop, stop = asyncio.get_running_loop(), threading.Event()
+
+        def speak() -> None:
+            for piece in self._tts._model.generate_audio_stream(self._tts._voice, self._input_text, stop=stop):
+                if stop.is_set():
+                    return
+                pcm = (piece.clamp(-1, 1) * 32767).to(torch.int16).numpy().tobytes()
+                loop.call_soon_threadsafe(output_emitter.push, pcm)
+
+        try:
+            await loop.run_in_executor(self._tts._thread, speak)
+        finally:
+            stop.set()  # the caller interrupted: stop the model too, not only the sound
