@@ -11,6 +11,8 @@ from livekit.agents import DEFAULT_API_CONNECT_OPTIONS, APIConnectOptions, infer
 from livekit.agents.types import NOT_GIVEN, NotGivenOr
 from livekit.agents.utils import AudioBuffer
 
+from .short_words import LONGEST, ShortWords
+
 REPO = "csukuangfj2/sherpa-onnx-nemotron-speech-streaming-en-0.6b-560ms-int8-2026-04-25"
 REVISION = "52056fdc070914a48dcd68b31b44d6a6f5b85902"  # pinned: a changed model must be our choice
 FILES = ["encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt"]
@@ -20,11 +22,16 @@ STEP = 0.56  # it reads this many seconds at once
 class Sentence:
     """One stretch of speech. Give it sound as it comes, and it gives the words so far."""
 
-    def __init__(self, model: sherpa_onnx.OnlineRecognizer) -> None:
-        self._model, self._stream = model, model.create_stream()
+    def __init__(self, model: sherpa_onnx.OnlineRecognizer, short: ShortWords) -> None:
+        self._model, self._stream, self._short = model, model.create_stream(), short
+        self._sound: list[np.ndarray] = []  # the first two seconds, for a second opinion
+        self._length = 0.0
 
     def hear(self, samples: np.ndarray, rate: int) -> str:
         """`samples` is one channel of 16-bit audio."""
+        if self._length <= LONGEST:
+            self._sound.append(samples)
+        self._length += len(samples) / rate
         self._stream.accept_waveform(rate, samples.astype(np.float32) / 32768)
         return self._read()
 
@@ -32,7 +39,13 @@ class Sentence:
         # The last words wait for a full step. Silence fills it, so nobody has to wait for more sound.
         self._stream.accept_waveform(rate, np.zeros(int(rate * (STEP + 0.15)), np.float32))
         self._stream.input_finished()
-        return self._read()
+        text = self._read()
+        if self._sound and self._length <= LONGEST:
+            other = self._short.read(np.concatenate(self._sound), rate)
+            # Whoever heard more words is right: Nemotron loses the "bye" in "Okay, bye". It is better with names, so it wins a tie.
+            if len(other.split()) > len(text.split()):
+                return other
+        return text
 
     def _read(self) -> str:
         while self._model.is_ready(self._stream):
@@ -49,6 +62,7 @@ class Nemotron(stt.STT):
         self._model = sherpa_onnx.OnlineRecognizer.from_transducer(
             encoder=encoder, decoder=decoder, joiner=joiner, tokens=tokens, num_threads=threads
         )
+        self._short = ShortWords()
         self._thread = ThreadPoolExecutor(1, thread_name_prefix="ears")
         self._silence = silence
 
@@ -61,10 +75,12 @@ class Nemotron(stt.STT):
         return "local"
 
     def sentence(self) -> Sentence:
-        return Sentence(self._model)
+        return Sentence(self._model, self._short)
 
     def warm_up(self) -> None:
-        self.sentence().finish(16_000)
+        silence = np.zeros(16_000, np.int16)
+        self.sentence().hear(silence, 16_000)
+        self._short.read(silence, 16_000)
 
     def stream(
         self,
