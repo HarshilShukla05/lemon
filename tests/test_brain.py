@@ -2,8 +2,8 @@ import httpx
 import pytest
 
 from lemon.core import Action, Do, Role, Say
-from lemon.core.brain import BROKEN, INSTEAD, LOST, MOST, LemonBrain
-from lemon.core.limits import broken
+from lemon.core.brain import BROKEN, LOST, MOST, LemonBrain
+from lemon.core.limits import ENGLISH_ONLY, INSTEAD, broken, safe
 
 
 class Script:
@@ -108,3 +108,37 @@ async def test_it_reads_ahead_while_lemon_speaks():
     assert [s async for s in session.hear("Hello")] == [Say("Hi!")]
     await session._ahead
     assert model.asked[1:] == [("Hello", 120), ("", 1)]
+
+
+async def test_it_answers_hindi_in_english():
+    assert await answer("Haan, baat ho sakti hai! Kya kaam hai?") == [Say(ENGLISH_ONLY)]
+
+
+@pytest.mark.parametrize(
+    ("said", "spoken"),
+    [
+        (
+            "Clarity handles over 10 million app downloads daily.",
+            "Clarity, the app he works on, has over 10 million downloads.",
+        ),
+        ("He handles over 10 million calls.", "Clarity, the app he works on, has over 10 million downloads."),
+        ("Bifrost has 7 million users.", "His team's Bifrost delivers over 7 million events a day."),
+        ("Clerk has 1,000 users.", "People have used Clerk on over 1,000 videos."),
+    ],
+)
+def test_a_wrong_figure_becomes_the_true_one(said, spoken):
+    assert safe(said) == (spoken, "wrong figure")
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "Clarity has over 10 million downloads, and Bifrost delivers over 7 million live events daily to phones.",
+        "People downloaded the app over 10 million times.",
+        "It delivers over 7 million events to phones every day.",
+        "People have used it on more than 1,000 videos.",
+        "Harshil's main work is the backend, and he is free after 4 pm.",
+    ],
+)
+def test_true_figures_pass(sentence):
+    assert safe(sentence) == (sentence, None)

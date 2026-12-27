@@ -9,7 +9,8 @@ import time
 from statistics import median
 
 from lemon.core import Role, Say
-from lemon.core.brain import INSTEAD, LOST, LemonBrain, Model
+from lemon.core.brain import LOST, LemonBrain, Model
+from lemon.core.limits import INSTEAD
 
 CALLS = {
     "recruiter": ["Hi, I'm calling about a job.", "I'm Priya from Acme, we need a backend engineer.", "What has he built that is hard?", "What salary does he expect?", "Okay great, how do I talk to him?", "Thanks, bye."],

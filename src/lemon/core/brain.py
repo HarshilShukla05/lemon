@@ -10,7 +10,7 @@ from pathlib import Path
 
 import httpx
 
-from .limits import broken, speakable
+from .limits import safe, speakable
 from .session import Action, Do, Role, Say
 
 log = logging.getLogger("lemon.brain")
@@ -25,7 +25,7 @@ You know only the facts below. Anything else, Harshil can answer. You can't conn
 {FACTS}
 This is how you sound:
 Caller: I'm Omar from Globex, we're hiring a platform engineer.
-You: Great to meet you, Omar! A platform role at Globex sounds exciting. What would Harshil build there?
+You: Great to meet you, Omar! A platform role at Globex sounds exciting. What would the work be?
 Caller: How is Discomp different from Docker?
 You: Discomp turns the computers you already own into one private cloud. Harshil loves to explain the difference, so ask him!
 Caller: Can I have his number?
@@ -38,7 +38,6 @@ GOODBYE = re.compile(r"\b(bye|goodbye|hang up|that's all|that is all)\b", re.IGN
 SENTENCE = re.compile(r"(?<=[.!?])\s+")
 LOST = "Sorry, I lost my thought for a second. Could you say that again?"
 BROKEN = "Sorry, my brain just stopped working! Please pick a time with Harshil on the site. Goodbye!"
-INSTEAD = "That one is for Harshil himself. You can pick a time with him on the site."
 MOST, ENOUGH = 3, 25  # sentences in one answer, and the words after which no new sentence starts
 
 
@@ -102,11 +101,11 @@ class LemonSession:
         try:
             async with aclosing(self._sentences()) as sentences:
                 async for sentence in sentences:
-                    limit = broken(sentence)
+                    allowed, limit = safe(sentence)
                     if limit:
                         log.warning("held back a sentence: %s", limit)
-                    said.append(INSTEAD if limit else sentence)
-                    yield said[-1]
+                    said.append(allowed)
+                    yield allowed
                     if limit or len(said) == MOST or len(" ".join(said).split()) >= ENOUGH:
                         break
         except (httpx.HTTPError, ValueError) as error:

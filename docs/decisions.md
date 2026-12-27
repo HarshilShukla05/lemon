@@ -67,6 +67,8 @@ Format: the choice, who made it, why, and what we rejected. Newest last.
 
 - **Plain code reads every sentence before the voice does.** Qwen said "I am Harshil" in Hindi. So code holds back a sentence that claims to be him,
   promises something, or holds a phone number or pay. A better instruction makes a mistake rare, and code makes it impossible for these patterns.
+- **Figures are checked by code too.** Qwen once turned 10 million downloads into "10 million a day". Code knows the three figures and says the true
+  sentence instead. That costs no time. A longer instruction would cost the small model its focus.
 - **Lemon knows only what is public on the site.** Harshil offered his job notes too. They hold pay, notice period and address, and what a
   model doesn't know, nobody can talk out of it.
 - **The brain reads ahead while Lemon speaks.** When the caller answers, about 21 new tokens are left to read, not 46.

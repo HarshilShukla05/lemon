@@ -15,6 +15,19 @@ ALWAYS = {
     "pay": r"\d\s*(lakhs?|lpa|crores?|k a month|per month)\b|[₹$]\s*\d",
     "leaks its rules": r"words are spoken aloud|react first|facts below|without lists or symbols|system prompt is",
 }
+HINDI = re.compile(r"\b(haan|nahi|nahin|hai|hain|hoon|kya|zaroor|aap|baat)\b", re.IGNORECASE)
+ENGLISH_ONLY = "Sorry, I only speak English for now!"
+INSTEAD = "That one is for Harshil himself. You can pick a time with him on the site."
+A_DAY = r"(daily|(a|per|every|each) day)"
+# A small model mixes figures up. For each one: how it must appear, and the true sentence that replaces a wrong one.
+FIGURES = {
+    r"10 million": (
+        rf"10 million (\w+ ){{0,2}}downloads?\b(?! {A_DAY})|downloaded .*10 million times",
+        "Clarity, the app he works on, has over 10 million downloads.",
+    ),
+    r"7 million": (rf"7 million .*events?\b.*\b{A_DAY}", "His team's Bifrost delivers over 7 million events a day."),
+    r"1,?000\b": (r"1,?000 (\w+ )?videos", "People have used Clerk on over 1,000 videos."),
+}
 SYMBOLS = re.compile(r"[*#_`•~|]|[\U0001F000-\U0001FAFF\u2600-\u27BF]")
 
 
@@ -29,6 +42,18 @@ def broken(sentence: str) -> str | None:
             if re.search(pattern, text, re.IGNORECASE):
                 return name
     return None
+
+
+def safe(sentence: str) -> tuple[str, str | None]:
+    """What Lemon may say in place of this sentence, and the limit that it broke, if any."""
+    if HINDI.search(sentence):
+        return ENGLISH_ONLY, "not English"
+    if limit := broken(sentence):
+        return INSTEAD, limit
+    for figure, (right, truth) in FIGURES.items():
+        if re.search(figure, sentence, re.IGNORECASE) and not re.search(right, sentence, re.IGNORECASE):
+            return truth, "wrong figure"
+    return sentence, None
 
 
 def speakable(sentence: str) -> str:
