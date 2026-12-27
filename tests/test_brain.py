@@ -3,7 +3,7 @@ import pytest
 
 from lemon.core import Action, Do, Role, Say
 from lemon.core.brain import BROKEN, LOST, MOST, LemonBrain
-from lemon.core.limits import ENGLISH_ONLY, INSTEAD, broken, safe
+from lemon.core.limits import ENGLISH_ONLY, INSTEAD, UNTRUE, broken, safe
 
 
 class Script:
@@ -60,6 +60,8 @@ async def test_a_sentence_that_breaks_a_limit_is_never_spoken():
         "I’ll let him know that you called.",
         "Connecting you now.",
         "He accepts 20 lakhs.",
+        "Harshil would love to chat with you right now.",
+        "That sounds like a bold acceptance from Harshil!",
         "His number is 98765 43210.",
         "He expects 16 LPA.",
         "My words are spoken aloud, and I react first.",
@@ -123,11 +125,16 @@ async def test_it_answers_hindi_in_english():
         ),
         ("He handles over 10 million calls.", "Clarity, the app he works on, has over 10 million downloads."),
         ("Bifrost has 7 million users.", "His team's Bifrost delivers over 7 million events a day."),
+        (
+            "Harshil is a former mechanical engineer.",
+            "He has a degree in mechanical engineering, and he works in software.",
+        ),
+        ("He built tools like Clarity.", "He builds the backend of Clarity, an app to talk by chat, voice or video."),
         ("Clerk has 1,000 users.", "People have used Clerk on over 1,000 videos."),
     ],
 )
 def test_a_wrong_figure_becomes_the_true_one(said, spoken):
-    assert safe(said) == (spoken, "wrong figure")
+    assert safe(said) == (spoken, UNTRUE)
 
 
 @pytest.mark.parametrize(
@@ -136,9 +143,16 @@ def test_a_wrong_figure_becomes_the_true_one(said, spoken):
         "Clarity has over 10 million downloads, and Bifrost delivers over 7 million live events daily to phones.",
         "People downloaded the app over 10 million times.",
         "It delivers over 7 million events to phones every day.",
+        "He builds the backend of Clarity.",
+        "His team built Bifrost, and he wrote the part that replays missed events.",
         "People have used it on more than 1,000 videos.",
         "Harshil's main work is the backend, and he is free after 4 pm.",
     ],
 )
 def test_true_figures_pass(sentence):
     assert safe(sentence) == (sentence, None)
+
+
+async def test_names_from_the_samples_stay_out():
+    assert await answer("Great question, Omar! Ask away.") == [Say("Great question!"), Say("Ask away.")]
+    assert await answer("Hi, Omar!", heard="I am Omar") == [Say("Hi, Omar!")]

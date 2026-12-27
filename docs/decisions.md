@@ -67,8 +67,12 @@ Format: the choice, who made it, why, and what we rejected. Newest last.
 
 - **Plain code reads every sentence before the voice does.** Qwen said "I am Harshil" in Hindi. So code holds back a sentence that claims to be him,
   promises something, or holds a phone number or pay. A better instruction makes a mistake rare, and code makes it impossible for these patterns.
-- **Figures are checked by code too.** Qwen once turned 10 million downloads into "10 million a day". Code knows the three figures and says the true
-  sentence instead. That costs no time. A longer instruction would cost the small model its focus.
+- **Code replaces an untrue sentence with the true one.** Qwen turned 10 million downloads into "10 million a day" and called Harshil a "former
+  mechanical engineer". Code knows these traps (`TRUTHS` in `core/limits.py`) and costs no time.
+- **The sample answers are the true answers to common questions.** A small model copies its samples closely. A shorter text with fewer facts made it
+  invent more. The length costs almost no time: the model reads it once, during the greeting. The test calls ask with other words than the samples.
+- **Gemini 3.5 Flash-Lite is more exact than Qwen 4B.** 18 hard questions: Gemini made no mistake, Qwen made mistakes until we reworded two facts.
+  So we compare them again before the page goes public.
 - **Lemon knows only what is public on the site.** Harshil offered his job notes too. They hold pay, notice period and address, and what a
   model doesn't know, nobody can talk out of it.
 - **The brain reads ahead while Lemon speaks.** When the caller answers, about 21 new tokens are left to read, not 46.

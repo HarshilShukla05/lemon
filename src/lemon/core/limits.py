@@ -8,7 +8,8 @@ NEVER = {
     "speaks as Harshil": r"\b(i am|i'm|this is|hoon|main hi) harshil\b(?!'s| shukla's)|\bharshil hoon\b|\bi, harshil\b",
     "promise": r"\b(i'll|i will|i can|i'm going to|let me) (now )?(connect|transfer|put you through|call|text|email|send|book|schedule|tell him|let him know|pass|forward|make sure)\b"
     r"|\b(connecting|transferring) you\b|\bi('ve| have) (sent|booked|told|scheduled|passed)\b",
-    "agrees for Harshil": r"\b(he|harshil) (accepts|agrees|confirms|will (accept|join|take|call|be there))\b|\bi (accept|agree|confirm)\b",
+    "says that he is there": r"\b(he|harshil)\b.*\b(right now|right away|immediately|at once)\b|\bharshil is (on the site|here|online)\b",
+    "agrees for Harshil": r"\bacceptance\b|\b(he|harshil) (accepts|agrees|confirms|will (accept|join|take|call|be there))\b|\bi (accept|agree|confirm)\b",
 }
 ALWAYS = {
     "phone number": r"(\d[\s-]?){7,}",
@@ -19,14 +20,27 @@ HINDI = re.compile(r"\b(haan|nahi|nahin|hai|hain|hoon|kya|zaroor|aap|baat)\b", r
 ENGLISH_ONLY = "Sorry, I only speak English for now!"
 INSTEAD = "That one is for Harshil himself. You can pick a time with him on the site."
 A_DAY = r"(daily|(a|per|every|each) day)"
-# A small model mixes figures up. For each one: how it must appear, and the true sentence that replaces a wrong one.
-FIGURES = {
+UNTRUE = "untrue"
+# A small model mixes facts up. For each trap: how it must appear, and the true sentence that replaces a wrong one.
+TRUTHS = {
     r"10 million": (
         rf"10 million (\w+ ){{0,2}}downloads?\b(?! {A_DAY})|downloaded .*10 million times",
         "Clarity, the app he works on, has over 10 million downloads.",
     ),
     r"7 million": (rf"7 million .*events?\b.*\b{A_DAY}", "His team's Bifrost delivers over 7 million events a day."),
     r"1,?000\b": (r"1,?000 (\w+ )?videos", "People have used Clerk on over 1,000 videos."),
+    r"\bmechanical engineer\b": (
+        r"\bnot a mechanical engineer\b",
+        "He has a degree in mechanical engineering, and he works in software.",
+    ),
+    r"\b(he|harshil)( \w+)? (built|made|created|wrote) (the backend (for|of) )?bifrost\b": (
+        r"$^",
+        "His team built Bifrost, and he wrote the part that delivers events and replays missed ones.",
+    ),
+    r"\b(built|made|created|founded|owns) (\w+ ){0,3}clarity\b": (
+        r"backend (for|of|at) clarity",
+        "He builds the backend of Clarity, an app to talk by chat, voice or video.",
+    ),
 }
 SYMBOLS = re.compile(r"[*#_`•~|]|[\U0001F000-\U0001FAFF\u2600-\u27BF]")
 
@@ -50,9 +64,9 @@ def safe(sentence: str) -> tuple[str, str | None]:
         return ENGLISH_ONLY, "not English"
     if limit := broken(sentence):
         return INSTEAD, limit
-    for figure, (right, truth) in FIGURES.items():
-        if re.search(figure, sentence, re.IGNORECASE) and not re.search(right, sentence, re.IGNORECASE):
-            return truth, "wrong figure"
+    for trap, (right, truth) in TRUTHS.items():
+        if re.search(trap, sentence, re.IGNORECASE) and not re.search(right, sentence, re.IGNORECASE):
+            return truth, UNTRUE
     return sentence, None
 
 

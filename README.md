@@ -83,7 +83,7 @@ Clone only your own voice. Recordings and voice files stay out of Git.
 uv run pytest -m "not models and not call"
 ```
 
-`python evals/calls.py <url> <model>` lets 22 lines from invented callers talk to a brain. `-m models` runs the real speech models. `-m call -s` phones a running server and worker (with `LEMON_MAX_CALLS=2`) and speaks to Lemon.
+`python evals/calls.py <url> <model>` lets invented callers talk to a brain. `-m models` runs the real speech models. `-m call -s` phones a running server and worker (with `LEMON_MAX_CALLS=2`) and speaks to Lemon.
 
 ## Credits
 
