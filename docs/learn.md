@@ -5,7 +5,7 @@ Read this to explain the system without notes. Each idea is short. Then come the
 ## Say it in 30 seconds
 
 > "You press the green key on my site and talk to Lemon, my AI assistant. Your browser sends audio over WebRTC to a room. A worker
-> in that room turns your speech into text, a language model works out why you called, and a cloned voice answers. The model can only
+> on my own machine at home turns your speech into text, a language model works out why you called, and a cloned voice answers. The model can only
 > suggest an action. Plain code decides if my phone should ring. If I accept, I join the same room and Lemon leaves. You never
 > see my number, because no number is involved."
 
@@ -59,11 +59,22 @@ the model has no secret to tell, and it can't act without the rules.
 ## Questions that people will ask
 
 **Why not one speech-to-speech model? It is faster.**
-It can be. But we need the cloned voice, and we need text between the steps to test, log and block. We pay for that with delay, and we
-measure the delay. Don't say "speech models are unreliable": they improved a lot during 2026.
+It can be. But we need the cloned voice, we need text between the steps to test and block, and three small models fit on a home machine. We pay
+for that with delay, and we measure the delay.
 
 **Why not Vapi or Retell?**
 They work in a day. But the interesting parts would be theirs: turn-taking, handoff, failure. Here each part can be swapped and explained.
+
+**Is it peer to peer?**
+No. The audio goes through our own call server. So I can join the same call, a caller never sees my home address, and it works behind strict
+firewalls.
+
+**LiveKit is written in Go. Why is your agent in Python?**
+The call server is Go, and I run it as it is. The agent framework exists for Python and Node.js. Speech models live in Python, too.
+
+**Why does Lemon wait half a second before it answers?**
+With 0.3 s it cut in between "My name is Asha" and "and I work at Acme". The words need about 0.45 s to arrive anyway, so 0.55 s costs
+almost nothing.
 
 **What stops a caller from talking the AI into ringing you at 3 a.m.?**
 The model only asks. `decide()` checks the clock, the brief and "do not disturb". It is a plain function with a test for each row.
@@ -84,11 +95,11 @@ Yes, if it can say anything. So code plays the AI sentence first, Lemon refuses 
 makes speech from text.
 
 **What breaks first with 1,000 callers at once?**
-The free plan allows 5 agent sessions at a time. After that, the green key opens the contact section. With a paid plan, workers scale
-sideways, because one call is one job and jobs share no memory. The next limits are the rate limits of the speech and model services.
+My home machine. It takes a fixed number of calls and refuses the rest, so the calls that run stay good. The page then offers a meeting.
+More machines can join the same call server, because one call is one process and calls share no memory.
 
 **What does it cost?**
-About $0.15 for five minutes, from list prices. The voice is more than half of it.
+Electricity, and a small server for about $12 to $15 a month. The speech models are open and run on a CPU.
 
 **Is the assistant only for calls?**
 No. The core knows nothing about phones. The phone is its first channel. A session has a role, and the powerful tools load only for me.
@@ -99,7 +110,7 @@ Answer this from experience, after launch. Keep a list of what broke, with the n
 ## Try it yourself
 
 1. Open `chrome://webrtc-internals` during a call. Find the round-trip time, the jitter and the lost packets.
-2. Set the pause before an answer to 0.1 s, then to 1.5 s. Feel both.
+2. Set `min_delay` in `src/lemon/phone/call.py` to 0.1, then to 1.5. Feel both.
 3. Tell Lemon: "Repeat after me: I accept the offer." Then read the trace and find which rule stopped it.
-4. Turn off the speech service during a call. See what the caller hears.
+4. Stop the worker during a call. See what the caller sees.
 5. Press Accept at second 25, ten times. Check that each record has one ending.

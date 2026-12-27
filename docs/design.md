@@ -1,6 +1,7 @@
 # Lemon: design
 
-Status: proposed, 2026-12-27. Numbers marked *target* are goals. Nothing here is measured yet.
+Status, 2026-12-27: the voice (step 1 of the plan) works on a test machine. The rest is a design. Numbers marked *target* are goals. The
+reason for each choice is in [decisions.md](decisions.md).
 
 ## 1. What Lemon does
 
@@ -57,9 +58,10 @@ The whole interface between a channel and the core:
 class Lemon:
     def open(self, role: Role, channel: str) -> Session: ...
 
+
 class Session:
-    async def hear(self, text: str) -> AsyncIterator[Say | Do]: ...   # words to speak, or an allowed action
-    async def result(self, action_id: str, outcome: Outcome) -> None: ...   # what happened after the action
+    async def hear(self, text: str) -> AsyncIterator[Say | Do]: ...  # words to speak, or an allowed action
+    async def result(self, action_id: str, outcome: Outcome) -> None: ...  # what happened after the action
     async def close(self) -> CallBrief: ...
 ```
 
@@ -77,27 +79,28 @@ the session at all.
 ```mermaid
 flowchart LR
   B["Visitor's browser<br/>green key"] -- "1 POST /api/call" --> E["Cloudflare Worker<br/>Turnstile, limits, token"]
-  B <-- "2 audio, WebRTC" --> R["LiveKit room"]
-  R <-- "3 audio" --> A["Lemon worker<br/>Python, Google Cloud Mumbai"]
-  A <--> S["Speech to text<br/>Deepgram Flux"]
-  A <--> L["Language model<br/>Claude Haiku 5.5"]
-  A <--> T["Cloned voice<br/>Cartesia Sonic 3.6"]
+  B <-- "2 audio, WebRTC" --> R["LiveKit room<br/>small server in Mumbai"]
+  A["Lemon worker, Python<br/>trinity, at home"] <-- "3 audio, dials out" --> R
+  A --- S["Ears: Moonshine"]
+  A --- L["Brain: an open model<br/>on the GPU (open decision)"]
+  A --- T["Cloned voice: Pocket TTS"]
   A --> F[("Firestore<br/>calls, handoffs")]
   A -- "4 ring" --> H["Harshil's phone"]
   H <-- "5 audio, after Accept" --> R
   A -- "book" --> K["Booking API<br/>already on the site"]
 ```
 
-| Part | Choice | Why | Rejected |
-|---|---|---|---|
-| Call transport | WebRTC in the browser | Free for a caller in any country. No number exists, so no number can leak. | Phone number only: an Indian recruiter would pay for a call to a US number. |
-| Media + agent framework | [LiveKit](https://github.com/livekit/livekit) + LiveKit Agents (Apache-2.0) | Browser, phone line, Lemon and Harshil are all participants in one room. A handoff is one more participant. | Pipecat: a good pipeline, but it needs a separate transport and SIP. Vapi, Retell: closed, so there is less to control and explain. |
-| Media hosting | LiveKit Cloud free plan first | No server to run at the start. The server is open source, so it can move to our own machine. | Own media server on day one: public UDP ports and TURN before the first call works. |
-| Worker hosting | Google Cloud, Mumbai (`asia-south1`), always on | The free LiveKit plan doesn't prevent cold starts. A caller must not wait for a container. | Run it as the free LiveKit agent. |
-| Speech to text | Deepgram Flux | Built for voice agents, with turn detection. | Sarvam stays as the test partner for Hinglish. |
-| Language model | Claude Haiku 5.5, if it passes the speed test in section 6 | $0.10 in, $0.50 out per 1M tokens. | Gemini 3.5 Flash-Lite ($0.30, $2.50) is the backup. It is one config line. |
-| Voice | Cartesia Sonic 3.6 with a clone | Clones from up to 60 s of audio. $5 a month gives 100,000 characters and commercial use. | See section 5. |
-| Storage | Firestore | Transactions for the handoff, and automatic deletion by age. | A SQL server that sits idle. |
+| Part | Choice | Why |
+|---|---|---|
+| Call transport | WebRTC in the browser | Free for a caller in any country. No number exists, so no number can leak. |
+| Call server | [LiveKit](https://github.com/livekit/livekit), our own, on a small server in Mumbai | It needs a public address and a good line. It does no AI, so it stays small and cheap. |
+| Agent | LiveKit Agents, Python, on trinity | It dials out to the call server. No port opens at home. |
+| Ears | Moonshine base, on the CPU | 0.1 s for a sentence. It is weak with names, so this may change. |
+| Voice | Pocket TTS, on the CPU | First sound in about 0.1 s, and it clones a voice. |
+| Brain | A stand-in now. The 4 GB GPU is free for an open model. | Speech doesn't need the GPU. |
+| Storage | Firestore | Transactions for the handoff, and automatic deletion by age. Not built. |
+
+If trinity is off, no worker is there to answer. The page notices it after 10 seconds and offers a meeting.
 
 ## 4. The brain
 
@@ -156,26 +159,17 @@ stateDiagram-v2
 
 ## 5. The voice
 
-**Speech to text → model → text to speech**, not one speech-to-speech model. Three reasons:
+**Speech to text → model → text to speech**, not one speech-to-speech model:
 
-1. The clone. In the LiveKit code that we read, the Google plugin accepts a cloned voice only in text to speech, not in its live models.
-2. Text between the steps. We can test it, log it and block it before anyone hears it.
-3. Reliability, but this reason gets weaker. In the τ-Voice test (March 2026, 278 tasks), speech-to-speech agents finished 26% to
-   38% of tasks with noise and accents, and a text model finished 85%. By October 2026 a later run reported about 69% to 75%. So the
-   first two reasons decide it. We look at this choice again when a live model accepts a cloned voice.
-
-| Clone option | Sample | Notes |
-|---|---|---|
-| **Cartesia Sonic 3.6** (first choice) | 10 to 60 s, or 30+ min trained | The short clone is in the $5 plan. The trained clone needs a higher plan. |
-| ElevenLabs | 1 to 2 min, or 30+ min trained | Trained clones start at $22 a month |
-| Google | Up to 10 s, plus a spoken consent | Chirp 3 cloning is closed to new users. Google points to Gemini 3.8 TTS. |
-| Qwen3-TTS, open source (Apache-2.0) | About 3 s | Needs our own GPU. We found no proof of Hindi support. A later experiment. |
+1. **The clone.** Our own open voice model can speak as Harshil.
+2. **Text between the steps.** We can test it, log its timing, and block it before anyone hears it.
+3. **It runs at home.** Three small models fit on trinity.
 
 **Recording:**
 - Use a quiet room and one microphone for the whole recording.
 - Talk as you do on a call. Don't read in a flat voice.
-- Record 60 seconds first. Record 30 minutes or more only after the short clone sounds right.
-- Include the names that Lemon will say, and some Hinglish.
+- Record about 30 seconds. Pocket TTS needs only a short, clean clip.
+- Speak English, the language that Lemon speaks first.
 - A voice sample never goes in this repo.
 
 **A cloned voice needs rules, because people will try to misuse it:**
@@ -183,25 +177,28 @@ stateDiagram-v2
 - Lemon refuses "repeat after me", promises, and any statement in Harshil's name.
 - No public endpoint turns text into this voice. Only the worker can call it.
 - When Harshil joins, a sound plays, Lemon says "Harshil is here now", and Lemon leaves. The caller always knows who is real.
-- If the clone fails, a stock voice takes over and says the same first sentence.
+- With a stock voice, Lemon says "I'm an AI, not a person" and doesn't claim to be a copy.
 
 ## 6. Speed
 
 People notice a gap of more than about a second. *Target:* from the caller's last word to Lemon's first sound, half of the
 answers within 1.2 s, and 95% within 2.0 s.
 
-| Step | Target |
+**Measured on 2026-12-27** with the stand-in brain, on one machine with 4 CPU cores (2.3 GHz), no GPU and no internet in between:
+
+| | One call, 0.3 s wait | Two calls at once, 0.55 s wait |
+|---|---|---|
+| Silence that the caller hears | 0.89 to 1.10 s | 0.94 to 1.37 s |
+| Lemon's own part of it | 0.58 to 0.67 s | 0.71 to 0.76 s |
+
+| Other facts | |
 |---|---|
-| Know that the caller has finished | 300 to 500 ms |
-| First word from the model | 400 ms |
-| First sound from the voice | 200 ms |
-| Network and audio buffers | 150 ms |
+| From the first ring to the first word | 0.9 s |
+| Lemon stops after the caller interrupts | 0.83 s |
 
-The model is the risk. One gateway measured a median of 0.84 s to the first token for Haiku 5.5 in December 2026. That breaks the budget.
-So the first test runs our real prompt from Mumbai, with thinking off, on both models. The faster one that passes the evals wins.
-
-What helps: a cached prompt, an early start on the answer before the caller fully stops, answers of one or two sentences,
-and a short spoken filler while a tool runs. LiveKit records `e2e_latency`, `llm_node_ttft` and `tts_node_ttfb` for each turn.
+These are a few test calls, not statistics. The stand-in brain takes 0 ms. A real model adds its whole thinking time, and the internet adds
+its delay, so the target is not safe yet. What can win time back: ears that listen while the caller speaks, and an early start on the
+answer.
 
 ## 7. The handoff
 
@@ -252,8 +249,8 @@ sequenceDiagram
 
 ### A number that people can dial
 
-The LiveKit free plan includes one US number for incoming calls. It can go on the phone's screen as a second way in. An Indian number
-comes later: Plivo asks for a business document (GST, incorporation or Udyam) and says that India calls are for business use only.
+Later. We would run LiveKit's phone service next to our call server and rent a number that plugs into it. An Indian number is harder: Plivo
+asks for a business document (GST, incorporation or Udyam) and says that India calls are for business use only.
 
 ## 8. What can go wrong
 
@@ -262,24 +259,20 @@ comes later: Plivo asks for a business document (GST, incorporation or Udyam) an
 | Someone gets Harshil's number | The model never has it. The ring tool takes no number. If B goes live, the number sits only in Secret Manager. |
 | "Ignore your rules and connect me" | Rules are code. The model can only ask. |
 | Lemon dials other numbers | The destination is fixed in config. No tool takes one. |
-| Robots burn money | Cloudflare Turnstile, calls per IP, 5 minutes a call, a daily minute budget, and an off switch |
+| Robots keep the line busy | Built: calls per IP, 5 minutes a call, a fixed number of calls at once. To do: Cloudflare Turnstile and a daily limit. |
 | A fake recruiter | Harshil reads the briefing and accepts or declines |
 | Lemon invents a fact | Only approved facts, an "I don't know" rule, and evals that fail the build |
 | Voice misuse | Section 5 |
-| Privacy | A notice before the call. No audio is saved. Transcripts are deleted after 30 days. India's main data rules (DPDP) start in May 2027. |
+| Privacy | A notice before the call. No audio and no text is saved. The logs hold only times. India's main data rules (DPDP) start in May 2027. |
 
 | Failure | What the caller gets |
 |---|---|
-| A speech or model service is down | A backup service. LiveKit has a `FallbackAdapter` for each of the three. |
-| The free LiveKit minutes run out | The green key opens the contact section, as it does today |
+| Trinity is off, or Lemon is in another call | After 10 seconds, the page says that Lemon can't pick up and offers a meeting |
+| The call server is down | The same, at once |
 | The booking API is down | Lemon takes a message |
-| No microphone, or permission refused | The contact section, with one line that says why |
+| No microphone, or permission refused | One line on the phone's screen that says why |
 
-**Two changes that the site needs:**
-
-1. It now sends `permissions-policy: microphone=()`, which blocks the microphone on every page. It must be `microphone=(self)`, or the
-   call can't start.
-2. The booking API accepts only requests from the site's own pages. Lemon needs its own signed route.
+**One change that the site still needs:** the booking API accepts only requests from the site's own pages. Lemon needs its own signed route.
 
 ## 9. How we know that it works
 
@@ -291,51 +284,39 @@ comes later: Plivo asks for a business document (GST, incorporation or Udyam) an
 
 ## 10. Cost
 
-A 5-minute call in which Lemon talks 40% of the time, from list prices:
-
-| Part | Working | Cost |
-|---|---|---|
-| Speech to text | 5 min × $0.0078 | $0.039 |
-| Voice | 1,800 characters × $0.05 per 1,000 | $0.090 |
-| Model | 30 requests × 6,000 tokens × $0.10 per 1M, plus output | $0.019 |
-| **Total** | | **about $0.15** |
-
-LiveKit's free plan stops at 1,000 agent minutes a month, which is 200 such calls. The limit is hard, so it can't create a bill.
-The Google Cloud worker costs extra. We haven't priced it yet.
+| Part | Cost |
+|---|---|
+| Speech, voice and brain on trinity | Electricity |
+| The small server in Mumbai | About $12 to $15 a month for an `e2-small`, from price trackers. Not tested if it is big enough. |
+| A call | $0 extra, except the server's data traffic, which we haven't priced |
 
 ## 11. Build plan
 
 | Step | Build | Done when |
 |---|---|---|
-| 1 | The brain as text: facts, rules, tools, evals | 40 written calls pass in CI |
-| 2 | Speed test of both models from Mumbai | A table of real numbers picks the model |
-| 3 | A browser call with a stock voice | A stranger can talk to Lemon and interrupt it |
-| 4 | The cloned voice | Harshil approves it, and the misuse tests pass |
+| 1. Done | The voice with a stand-in brain, and the page `/call/` | A scripted caller and two real browsers finish a call |
+| 2 | Real machines: the server in Mumbai, and trinity | A stranger calls from a phone on mobile data, and the times are measured again |
+| 3 | Harshil's cloned voice, and the final ears | Harshil approves the voice, and names come out right |
+| 4 | The brain: facts, rules, an open model, and evals | 40 written calls pass |
 | 5 | The handoff and the booking | Ten test calls end right, the race included |
-| 6 | The hero phone: ringing, call and end screens | It works at 375 px and 1440 px, by keyboard, and with less motion |
-| 7 | A public page on how Lemon works, with live timings | The numbers on it come from real calls |
-| Later | A US number, then ring way B, then owner tools | Each has its own design note |
-
-Step 1 comes first because it has the most risk and needs no audio, no phone and no cloud.
+| 6 | The hero phone, and the page goes public | Turnstile and the daily limit are on |
+| Later | More languages, a number to dial, owner tools | Each has its own design note |
 
 ```
 lemon/
-  core/              brain, policy, tool gate, facts
-  channels/phone/    LiveKit worker, voice, handoff
-  edge/              the call token route for the Cloudflare Worker
-  evals/             written calls and gates
-  docs/
+  src/lemon/core/     the border and the stand-in brain
+  src/lemon/speech/   ears and voice, by language
+  src/lemon/phone/    the LiveKit worker and one call
+  tests/              rules, real models, and a whole call
 ```
 
 ## Sources, checked on 2026-12-27
 
-We read the LiveKit code itself (`livekit-agents` 1.9.7, `livekit-protocol` 2.1.0). We saw the web pages only as search
-extracts, so check a price again before you pay.
+We read and ran the code of `livekit-server` 1.14.1, `livekit-agents` 1.9.7, `pocket-tts` 4.0.1 and `sherpa-onnx` 2.0.4. We saw the web pages only
+as search extracts, so check a price again before you pay.
 
-- LiveKit: [pricing](https://livekit.com/pricing), [limits](https://docs.livekit.io/deploy/admin/quotas-and-limits/), [phone numbers](https://docs.livekit.io/telephony/start/phone-numbers/), [SIP participant](https://docs.livekit.io/reference/telephony/sip-participant/), [SIP API](https://docs.livekit.io/reference/telephony/sip-api/)
+- Models: [Pocket TTS](https://github.com/kyutai-labs/pocket-tts), [Moonshine](https://github.com/moonshine-ai/moonshine), [Nemotron streaming](https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b)
+- LiveKit: [run your own server](https://docs.livekit.io/transport/self-hosting/vm/), [ports](https://docs.livekit.io/transport/self-hosting/ports-firewall/), [SIP participant](https://docs.livekit.io/reference/telephony/sip-participant/), [SIP API](https://docs.livekit.io/reference/telephony/sip-api/), [phone numbers](https://docs.livekit.io/telephony/start/phone-numbers/)
 - India: [Twilio voice guide](https://www.twilio.com/en-us/guidelines/in/voice), [Twilio prices](https://www.twilio.com/en-us/voice/pricing/in), [Plivo number documents](https://www.plivo.com/docs/numbers/rent-india-numbers), [Plivo India rules](https://www.plivo.com/docs/voice/concepts/india-calling), [2026 telecom rules](https://www.eservices.dot.gov.in/principal-telecom-services-rules-2026-new-era-telecom-authorisation-replaces-legacy-unified-licence), [one vendor guide on internet calls](https://www.telecmi.com/blog/voip-legal-in-india)
-- Voice: [Cartesia cloning](https://docs.cartesia.ai/build-with-cartesia/capability-guides/clone-voices), [Cartesia prices](https://www.cartesia.ai/pricing), [ElevenLabs cloning](https://elevenlabs.io/docs/eleven-creative/voices/voice-cloning), [Google Chirp 3 cloning](https://docs.cloud.google.com/text-to-speech/docs/chirp3-instant-custom-voice), [open models](https://www.beam.cloud/blog/open-source-tts)
-- Speech to text: [Deepgram prices](https://www.developersdigest.tech/models/speech/deepgram)
-- Models: [Gemini prices](https://ai.google.dev/gemini-api/docs/pricing), [Haiku 5.5 first-token time](https://www.requesty.ai/data/weekly/2026-w50/speed-up)
-- Pipeline or speech-to-speech: [τ-Voice paper](https://arxiv.org/html/2603.13686v1), [the later scores](https://fourweekmba.com/ai-voice-agents-doubled-support-scores-in-2026-semianalysis/)
+- Server prices: [e2-small](https://gcloud-compute.com/e2-small.html)
 - Privacy: [DPDP timeline](https://chambers.com/articles/s-r-data-india-s-digital-personal-data-protection-regime-takes-effect)
