@@ -16,18 +16,20 @@ class StubSession:
         words = text.lower()
         self._turn += 1
         if any(w in words for w in GOODBYE):
-            yield Say("Thanks for calling. Goodbye!")
+            yield Say("Lovely talking to you. Goodbye!")
             yield Do(Action.END_CALL)
         elif self._turn == 1:
             if any(w in words for w in JOB):
-                yield Say("Great. Your name, and which company?")
+                yield Say("Oh, nice! What's your name, and which company?")
             else:
-                yield Say("Sure. Your name?")
+                yield Say("Happy to help! What's your name?")
         elif self._turn == 2:
-            yield Say("Thanks. I can't connect you to Harshil yet.")
-            yield Say("Please pick a time with him on the site.")
+            yield Say("Great to meet you! I can't connect you to Harshil just yet.")
+            yield Say("Pick a time on the site, and you two can talk!")
+        elif "how are you" in words:
+            yield Say("I'm doing great, thanks for asking! How about you?")
         else:
-            yield Say(f"I heard: {text}")
+            yield Say(f"Got it! You said: {text}")
 
 
 class StubBrain:

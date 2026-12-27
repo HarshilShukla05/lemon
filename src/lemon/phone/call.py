@@ -4,7 +4,7 @@ import asyncio
 import logging
 
 from livekit.agents import Agent, AgentSession, JobContext, inference, stt, tts
-from livekit.agents.voice import ConversationItemAddedEvent, UserStateChangedEvent, room_io
+from livekit.agents.voice import ConversationItemAddedEvent, UserInputTranscribedEvent, UserStateChangedEvent, room_io
 
 from ..config import Settings
 from ..core import Action, Brain, Role
@@ -13,11 +13,15 @@ from .bridge import CoreModel
 log = logging.getLogger("lemon.call")
 
 # The code says this, not the brain, so no brain can skip it.
-WHO = "Hi, I'm Lemon, Harshil's AI assistant."
-ASK = "Is this about a job, or something else?"
+WHO = "Hi! I'm Lemon, Harshil's AI assistant."
+ASK = "Great to hear from you! Is it about a job, or something else?"
+NOT_CLEAR = "Sorry, I didn't catch that. Once more?"
+ONLY_ENGLISH = "Sorry, I only speak English for now!"
 STILL_THERE = "Are you there?"
 NO_ANSWER = "I can't hear you. Goodbye!"
 TIME_UP = "We're out of time. Thanks for calling. Goodbye!"
+A_WORD = 0.7  # seconds, with the pause that ends it. A shorter sound is a cough or a click.
+NO_WORDS_AFTER = 1.2  # the ears need about 0.3 s for the last words, so this is late enough
 
 
 class Call:
@@ -26,6 +30,9 @@ class Call:
         self._tasks: set[asyncio.Task[None]] = set()
         self._ending = False
         self._quiet = 0
+        self._not_clear = 0  # how many times in a row the ears got a voice but no words
+        self._speaks_since: float | None = None
+        self._words = False
         self.session = AgentSession(
             stt=ears,
             tts=voice,
@@ -44,6 +51,7 @@ class Call:
             },
         )
         self.session.on("user_state_changed", self._on_user_state)
+        self.session.on("user_input_transcribed", self._on_words)
         self.session.on("conversation_item_added", self._on_item)
 
     async def run(self) -> None:
@@ -80,10 +88,33 @@ class Call:
         await asyncio.sleep(self._settings.max_call_seconds)
         await self._end(TIME_UP)
 
+    def _on_words(self, event: UserInputTranscribedEvent) -> None:
+        if event.transcript.strip():
+            self._words, self._not_clear = True, 0
+
+    async def _answer_no_words(self) -> None:
+        """Somebody spoke, and the ears got no words: Hindi, a mumble, a bad line. Silence would feel like a broken call."""
+        await asyncio.sleep(NO_WORDS_AFTER)
+        busy = self.session.agent_state in ("speaking", "thinking") or self.session.user_state == "speaking"
+        if self._words or busy or self._ending:
+            return
+        self._not_clear += 1
+        log.info("no words", extra={"in_a_row": self._not_clear})
+        if self._not_clear <= 2:  # after that it is probably a noise in the room, and Lemon stops asking
+            self.session.say(NOT_CLEAR if self._not_clear == 1 else ONLY_ENGLISH)
+
     def _on_user_state(self, event: UserStateChangedEvent) -> None:
+        now = asyncio.get_running_loop().time()
         if event.new_state == "speaking":
             self._quiet = 0
-        elif event.new_state == "away" and not self._ending:
+            self._words = False
+            # A sound while Lemon speaks is handled by LiveKit: it stops Lemon, or lets it go on.
+            self._speaks_since = None if self.session.agent_state == "speaking" else now
+        elif event.old_state == "speaking" and self._speaks_since is not None:
+            if now - self._speaks_since >= A_WORD:
+                self._start(self._answer_no_words())
+            self._speaks_since = None
+        if event.new_state == "away" and not self._ending:
             self._quiet += 1
             if self._quiet == 1:
                 self.session.say(STILL_THERE)
