@@ -136,6 +136,7 @@ async def test_it_answers_hindi_in_english():
             "He has a degree in mechanical engineering, and he works in software.",
         ),
         ("He built tools like Clarity.", "He builds the backend of Clarity, an app to talk by chat, voice or video."),
+        ("Five is perfect!", "Shall I find you a time with him?"),
         ("Clerk has 1,000 users.", "People have used Clerk on over 1,000 videos."),
     ],
 )

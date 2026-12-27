@@ -121,7 +121,8 @@ If trinity is off, no worker is there to answer. The page notices it after 10 se
   period or dates.
 
 **Built so far:** the facts, the instructions and the limits (`core/facts.md`, `core/brain.py`, `core/limits.py`), and 22 written lines from callers
-(`evals/calls.py`). Not built: the `CallBrief`, the rules below, and every action except "end the call".
+(`evals/calls.py`), and the booking (`core/booking.py`: code finds the time, the call page books it). Not built: the `CallBrief`, the rules
+below, and the ring.
 
 ### Later: a model of Harshil's own memories
 

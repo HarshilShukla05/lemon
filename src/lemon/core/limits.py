@@ -46,6 +46,14 @@ TRUTHS = {
     ),
     # Only booking.py knows the calendar.
     r"\b(at|around|by|for) \d{1,2}(:\d\d)? ?[ap]\.?m\b": (r"$^", "Shall I find you a time with him?"),
+    r"\b(one|two|three|four|five|six|seven|eight|nine|ten|\d{1,2})( ?[ap]\.?m\.?)? (is|works|sounds) (perfect|great|fine|good)\b": (
+        r"$^",
+        "Shall I find you a time with him?",
+    ),
+    r"\b(his|harshil's) bifrost\b": (
+        r"$^",
+        "His team built Bifrost, and he wrote the part that delivers events and replays missed ones.",
+    ),
     r"\balways (free|available)\b": (
         r"$^",
         "He talks to people every day after 4 pm and on Sunday, India time. Shall I find you a time with him?",

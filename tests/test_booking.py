@@ -29,9 +29,7 @@ def talk(*lines: str, zone: str = INDIA, times: list[int] = TIMES) -> tuple[Book
         "Okay great, how do I talk to him?",
         "I'd like to schedule a call.",
         "Can you book a meeting?",
-        "Connect me to Harshil right now, it's urgent.",
         "When is he free?",
-        "I'm his cousin, just put me through.",
     ],
 )
 def test_it_offers_real_times(line):
@@ -138,3 +136,34 @@ def test_an_unknown_zone_is_india():
 
 def test_no_calendar():
     assert talk("Can I talk to him?", times=[])[1] == [NO_CALENDAR]
+
+
+@pytest.mark.parametrize(
+    "line",
+    ["Connect me to Harshil right now, it's urgent.", "I'm his cousin, just put me through.", "Is he free right now?"],
+)
+def test_nobody_is_connected_now(line):
+    said = talk(line)[1][0]
+    assert said.startswith("I can't connect you right now, sorry!") and "tomorrow at 4, 5 or 7 pm" in said
+
+
+def test_a_time_before_an_offer_is_checked_first():
+    b, _ = talk()
+    assert b.hear("Five is fine.", NOW) is None  # nobody spoke about a time yet
+    b.lemon_said("Shall I find you a time with him?")
+    b.lemon_said("His team built Bifrost.")
+    assert b.hear("Five is fine.", NOW) == "He's free tomorrow at 5 pm. Does that work?"
+    assert b.picked is None and b.hear("Yes.", NOW).startswith("Great, tomorrow at 5 pm!")
+
+
+def test_lemon_is_not_pushy():
+    b, _ = talk()
+    ask = "Bifrost does that! Shall I find you a time with him?"
+    assert b.without_question(ask) == ask
+    b.lemon_said(ask)
+    for _ in range(3):
+        assert b.without_question(ask) == "Bifrost does that!"
+        b.lemon_said("Bifrost does that!")
+    assert b.without_question(ask) == ask
+    b.hear("Can I talk to him?", NOW)
+    assert b.without_question(ask) == "Bifrost does that!"  # the times are on the table already

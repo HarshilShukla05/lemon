@@ -25,6 +25,11 @@ ANY = re.compile(
     r"\b(any ?time|any of|either|whenever|earliest|soonest|first one|the first|you (choose|pick)|asap|as soon as possible)\b",
     re.IGNORECASE,
 )
+NOW = re.compile(
+    r"\b(right now|urgent\w*|immediately|connect|transfer|put me through|free now|available now)\b", re.IGNORECASE
+)
+QUESTION = re.compile(r"\s*(?:But )?\bshall I (?:find|get|book)\b[^?]*\?", re.IGNORECASE)
+REST = 3  # answers before Lemon may ask again. More often would sound pushy.
 SHALL_I = re.compile(r"\b(find|get|book)\b.*\btime\b.*\?|\btime with (him|harshil)\?", re.IGNORECASE)
 DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 NUMBERS = {
@@ -49,6 +54,7 @@ CLOCK = [  # from sure to less sure
 ALONE = re.compile(rf"\b{_N}{_HALF}\b{_NOT}()", re.IGNORECASE)  # "five", only in a short answer to our question
 PART = {"morning": (5, 12), "afternoon": (12, 17), "evening": (17, 22), "night": (19, 24), "tonight": (17, 24)}
 SCREEN = "It's on your screen now. Type your email there, and press Book."
+NOT_NOW = "I can't connect you right now, sorry! But I can find you a time."
 NO_CALENDAR = "I can't see his calendar right now, sorry! Please pick a time on the site, right below this call."
 
 
@@ -59,8 +65,10 @@ class Booking:
     zone: str = INDIA
     free: list[datetime] = field(default_factory=list)
     asked: bool = False  # Lemon just said something like "Shall I find you a time with him?"
+    near: bool = False  # a time came up in this call, so "five is fine" is about a time
     offered: list[datetime] = field(default_factory=list)
     picked: datetime | None = None
+    since: int = REST  # answers since Lemon asked for the last time
 
     def fill(self, times: list[int], zone: str | None) -> None:
         """The free times as the site gives them, in milliseconds, and the time zone of the caller's browser."""
@@ -72,6 +80,12 @@ class Booking:
 
     def lemon_said(self, text: str) -> None:
         self.asked = bool(SHALL_I.search(text))
+        self.near = self.near or self.asked
+        self.since = 0 if self.asked else self.since + 1
+
+    def without_question(self, text: str) -> str:
+        """Drops "Shall I find you a time?" if Lemon asked it a moment ago, or if times are on the table already."""
+        return QUESTION.sub("", text).strip() if self.offered or self.since < REST else text
 
     def hear(self, text: str, now: datetime | None = None) -> str | None:
         """What Lemon says next. If a time is agreed, it is in `picked`."""
@@ -81,7 +95,8 @@ class Booking:
         if NO.search(text) and not self._day(text, now) and not self._clock(text) and not OTHER.search(text):
             self.offered = []
             return None
-        if not (wants or self.offered or (asked and (YES.search(text) or self._day(text, now)))):
+        named = self.near and self._clock(text)
+        if not (wants or self.offered or named or (asked and (YES.search(text) or self._day(text, now)))):
             return None
         if not self.free:
             return NO_CALENDAR
@@ -93,13 +108,15 @@ class Booking:
                 if not same:
                     return f"He can't on that day. {self._offer(found[:1], now)}"
                 found = same
+            if not day and not self.offered:  # nobody named a day yet, so Lemon asks before it takes one
+                return self._offer(found[:1], now)
             return self._pick(found[0], now)
         if self.offered and ANY.search(text):
             return self._pick(self.offered[0], now)
         if self.offered and YES.search(text) and len(self.offered) == 1:
             return self._pick(self.offered[0], now)
         if day or clock or any(re.search(rf"\b{p}\b", text, re.IGNORECASE) for p in PART):
-            if found and (wants or self.offered or asked):
+            if found and (wants or self.offered or asked or named):
                 return self._offer(found, now)
             if day or clock:
                 near = [t for t in self.free if day and t.date() == day] or self.free
@@ -110,7 +127,8 @@ class Booking:
         if self.offered and YES.search(text) and len(text.split()) <= 6:
             return f"Which one: {self._list(self.offered)}?"
         if wants or (asked and YES.search(text)):
-            return f"Sure! {self._offer(self.free, now)}"
+            sorry = NOW.search(text) and not asked
+            return f"{NOT_NOW if sorry else 'Sure!'} {self._offer(self.free, now)}"
         return None  # a question in between. The offer stays open.
 
     def _fits(self, t: datetime, text: str, day, clock) -> bool:
@@ -142,7 +160,7 @@ class Booking:
         return None
 
     def _clock(self, text: str) -> tuple[int, int, str] | None:
-        short = len(text.split()) <= 7 and self.offered
+        short = len(text.split()) <= 7 and (self.offered or self.near)
         for pattern in [*CLOCK, *([ALONE] if short else [])]:
             for m in pattern.finditer(text):
                 word, half, ampm = m[1].lower(), m[2], (m[3] or "").lower()

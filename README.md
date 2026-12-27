@@ -6,7 +6,8 @@ A visitor presses the green key on a page, and talks to Lemon in the browser. Ev
 audio goes to an AI company.
 
 **Status (2026-12-27):** the voice is live. It greets, listens, answers, can be interrupted and hangs up. The brain is a small
-open model that runs at home. Lemon can't connect a caller to Harshil yet.
+open model that runs at home. It finds a free time with the
+caller, and the page books the meeting. Lemon can't connect a caller to Harshil yet.
 
 ```
 browser  <--WebRTC-->  call server (LiveKit, Go)  <--WebRTC-->  lemon worker (Python)

@@ -147,6 +147,9 @@ class LemonSession:
                     if limit:
                         log.warning("held back a sentence: %s", limit)
                         log.debug("it was: %s", sentence)  # Lemon's own words, and only when somebody tests
+                    allowed = self._booking.without_question(allowed) or ("" if said else allowed)
+                    if not allowed:
+                        continue
                     said.append(allowed)
                     yield allowed
                     if limit not in (None, UNTRUE) or len(said) == MOST or len(" ".join(said).split()) >= ENOUGH:
