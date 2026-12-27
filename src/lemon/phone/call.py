@@ -2,8 +2,10 @@
 
 import asyncio
 import logging
+from collections.abc import AsyncIterable, AsyncIterator
 
-from livekit.agents import Agent, AgentSession, JobContext, inference, stt, tts
+from livekit import rtc
+from livekit.agents import Agent, AgentSession, JobContext, ModelSettings, inference, stt, tts
 from livekit.agents.voice import ConversationItemAddedEvent, UserInputTranscribedEvent, UserStateChangedEvent, room_io
 
 from ..config import Settings
@@ -24,6 +26,20 @@ A_WORD = 0.7  # seconds, with the pause that ends it. A shorter sound is a cough
 NO_WORDS_AFTER = 1.2  # the ears need about 0.3 s for the last words, so this is late enough
 
 
+class Speaker(Agent):
+    """The core gives whole sentences, so the voice starts on each one at once.
+
+    LiveKit's own way is made for loose words. It holds a sentence back until the next one begins, and the caller waits.
+    """
+
+    async def tts_node(self, text: AsyncIterable[str], model_settings: ModelSettings) -> AsyncIterator[rtc.AudioFrame]:
+        async for sentence in text:
+            if sentence.strip():
+                async with self.session.tts.synthesize(sentence.strip()) as sound:
+                    async for piece in sound:
+                        yield piece.frame
+
+
 class Call:
     def __init__(self, ctx: JobContext, settings: Settings, brain: Brain, ears: stt.STT, voice: tts.TTS) -> None:
         self._ctx, self._settings = ctx, settings
@@ -39,6 +55,7 @@ class Call:
             llm=CoreModel(brain.open(Role.CALLER), self._do),
             vad=inference.VAD(min_silence_duration=0.35),
             user_away_timeout=settings.silence_seconds,
+            tts_text_transforms=None,  # the core removes symbols, and a filter could cut a sentence into pieces
             turn_handling={
                 # "v1-mini" runs on this machine. The other version sends the audio to LiveKit's cloud.
                 "turn_detection": inference.TurnDetector(version="v1-mini"),
@@ -56,7 +73,7 @@ class Call:
 
     async def run(self) -> None:
         await self.session.start(
-            Agent(instructions=""),
+            Speaker(instructions=""),
             room=self._ctx.room,
             # Only audio comes in. When either side leaves, the room is deleted.
             room_options=room_io.RoomOptions(text_input=False, video_input=False, delete_room_on_close=True),
