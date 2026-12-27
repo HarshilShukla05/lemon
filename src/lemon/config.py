@@ -9,6 +9,9 @@ class Settings:
     language: str = "en"
     voice: str = "alba"
     """A voice that ships with the model, or a path to a saved voice (`lemon clone`)."""
+    brain_url: str = ""
+    """The language model's address, in the OpenAI format. Without one, Lemon uses fixed sentences."""
+    brain_model: str = "local"
     max_calls: int = 1
     max_call_seconds: float = 300
     silence_seconds: float = 12
@@ -20,6 +23,8 @@ class Settings:
         s = cls(
             language=e.get("LEMON_LANGUAGE", cls.language),
             voice=e.get("LEMON_VOICE", cls.voice),
+            brain_url=e.get("LEMON_BRAIN_URL", cls.brain_url),
+            brain_model=e.get("LEMON_BRAIN_MODEL", cls.brain_model),
             max_calls=int(e.get("LEMON_MAX_CALLS", cls.max_calls)),
             max_call_seconds=float(e.get("LEMON_MAX_CALL_SECONDS", cls.max_call_seconds)),
             silence_seconds=float(e.get("LEMON_SILENCE_SECONDS", cls.silence_seconds)),

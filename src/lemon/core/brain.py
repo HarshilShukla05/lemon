@@ -66,23 +66,30 @@ class LemonSession:
         self._talk.append({"role": "user", "content": text})
         said: list[str] = []
         try:
+            async with aclosing(self._kept_inside(said)) as sentences:
+                async for sentence in sentences:
+                    yield Say(sentence)
+        finally:  # a caller who interrupts closes this early, and Lemon must still know what it said
+            self._talk.append({"role": "assistant", "content": " ".join(said) or "..."})
+        if GOODBYE.search(text):
+            yield Do(Action.END_CALL)
+
+    async def _kept_inside(self, said: list[str]) -> AsyncIterator[str]:
+        try:
             async with aclosing(self._sentences()) as sentences:
                 async for sentence in sentences:
                     limit = broken(sentence)
                     if limit:
                         log.warning("held back a sentence: %s", limit)
                     said.append(INSTEAD if limit else sentence)
-                    yield Say(said[-1])
+                    yield said[-1]
                     if limit or len(said) == MOST:
-                        break
+                        return
         except (httpx.HTTPError, ValueError) as error:
             log.warning("the model failed: %s", type(error).__name__)
         if not said:
             said.append(LOST)
-            yield Say(LOST)
-        self._talk.append({"role": "assistant", "content": " ".join(said)})
-        if GOODBYE.search(text):
-            yield Do(Action.END_CALL)
+            yield LOST
 
     async def _sentences(self) -> AsyncIterator[str]:
         rest = ""

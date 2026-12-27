@@ -5,7 +5,7 @@ import logging
 from livekit.agents import AgentServer, JobContext, JobProcess, JobRequest
 
 from ..config import Settings
-from ..core import StubBrain
+from ..core import Brain, LemonBrain, Model, StubBrain
 from ..speech import language
 from .call import Call
 
@@ -31,10 +31,18 @@ def load(proc: JobProcess) -> None:
     proc.userdata.update(settings=settings, ears=ears, voice=voice)
 
 
+def brain(settings: Settings) -> Brain:
+    if not settings.brain_url:
+        return StubBrain()
+    # A home model would think aloud for seconds before it speaks. A call can't wait for that.
+    options = {"temperature": 0.6, "chat_template_kwargs": {"enable_thinking": False}}
+    return LemonBrain(Model(settings.brain_url, settings.brain_model, **options))
+
+
 async def answer(ctx: JobContext) -> None:
     await ctx.connect()
     u = ctx.proc.userdata
-    await Call(ctx, u["settings"], StubBrain(), u["ears"], u["voice"]).run()
+    await Call(ctx, u["settings"], brain(u["settings"]), u["ears"], u["voice"]).run()
 
 
 def make_server(settings: Settings) -> AgentServer:

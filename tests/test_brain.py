@@ -77,3 +77,11 @@ def test_never(sentence):
 )
 def test_allowed(sentence):
     assert not broken(sentence)
+
+
+async def test_after_an_interruption_it_knows_what_it_said():
+    session = LemonBrain(Script("First thing. Second thing. Third.")).open(Role.CALLER)
+    steps = session.hear("Hello")
+    assert await anext(steps) == Say("First thing.")
+    await steps.aclose()
+    assert session._talk[-1] == {"role": "assistant", "content": "First thing."}
