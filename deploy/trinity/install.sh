@@ -5,6 +5,15 @@ set -euo pipefail
 : "${PROJECT:?the Google Cloud project of the call server}" "${DOMAIN:?the address of the call server}"
 cd "$(dirname "$0")/../.." && [[ $PWD == "$HOME/lemon" ]] || { echo "Clone the repo to ~/lemon first."; exit 1; }
 
+# A cloned voice, if there is one. It is biometric data: it lives in a private bucket and on this machine, never in Git.
+voice="$HOME/.config/lemon/voice.safetensors"
+if gcloud --project "$PROJECT" storage objects describe "gs://$PROJECT-voice/voice.safetensors" >/dev/null 2>&1; then
+  install -d -m 700 "$HOME/.config/lemon"
+  gcloud --project "$PROJECT" storage cp --quiet "gs://$PROJECT-voice/voice.safetensors" "$voice"
+  chmod 600 "$voice"
+fi
+[[ -f $voice ]] && export LEMON_VOICE="$voice"
+
 uv sync --no-dev
 uv run --no-dev lemon models
 
@@ -14,7 +23,8 @@ pair=$(gcloud --project "$PROJECT" secrets versions access latest --secret=livek
 sudo install -d -m 700 /etc/lemon
 sudo install -m 600 /dev/stdin /etc/lemon/worker.env <<<"LIVEKIT_URL=wss://$DOMAIN
 LIVEKIT_API_KEY=${pair%%: *}
-LIVEKIT_API_SECRET=${pair#*: }"
+LIVEKIT_API_SECRET=${pair#*: }
+LEMON_VOICE=${LEMON_VOICE:-alba}"
 
 sed "s#@USER@#$USER#; s#@HOME@#$HOME#g" deploy/trinity/lemon.service | sudo install -m 644 /dev/stdin /etc/systemd/system/lemon.service
 sudo systemctl daemon-reload

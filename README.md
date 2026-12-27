@@ -5,7 +5,7 @@ Lemon is Harshil Shukla's AI assistant. Its first job is to answer the phone.
 A visitor presses the green key on a page, and talks to Lemon in the browser. Everything runs on our own machines with open models: no
 audio goes to an AI company.
 
-**Status (2026-12-27):** the voice works. It greets, listens, answers, can be interrupted and hangs up. The brain is a stand-in without
+**Status (2026-12-27):** the voice is live. It greets, listens, answers, can be interrupted and hangs up. The brain is a stand-in without
 AI, and Lemon can't connect a caller to Harshil yet.
 
 ```
@@ -61,6 +61,10 @@ uv run lemon clone my-voice.wav harshil.safetensors
 ```
 
 Clone only your own voice. Recordings and voice files stay out of Git.
+
+## Put it live
+
+`deploy/call-server/create.sh` builds the call server in Google Cloud. `deploy/trinity/install.sh` turns a Linux machine at home into the worker.
 
 ## Test
 
