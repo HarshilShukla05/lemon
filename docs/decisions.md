@@ -26,6 +26,10 @@ Format: the choice, who made it, why, and what we rejected. Newest last.
 - **It lives in the Google Cloud project "Lemon", next to the site's meeting booking.** Google allows no more projects on this account, so we
   renamed the booking project. The server has its own network, and its identity can read only its own key.
 
+- **Lemon speaks in Harshil's cloned voice.** It is made from about 20 seconds of his English. On a similarity scale, two of his own recordings
+  score 0.73 with each other, the clone scores 0.65, and a stock voice about 0.1. The voice file is in a private bucket, never in Git.
+- **The voice reads "Harshil" as "Harshill".** He picked it by ear from three options. The screen still shows "Harshil".
+
 ## 2026-12-27, chosen while building. Harshil can change each one.
 
 - **Nemotron runs on the CPU, not on the GPU.** On a GPU it needs its full-size files, 2.4 GB. Trinity's GTX 1650 has 4 GB, and the AI model needs

@@ -4,6 +4,7 @@ from lemon.config import Settings
 from lemon.core import Action, Do, Role, Say, StubBrain
 from lemon.phone.call import greeting
 from lemon.speech import language
+from lemon.speech.pocket import for_the_ear
 
 
 async def talk(*turns: str) -> list[Say | Do]:
@@ -47,3 +48,8 @@ def test_settings_refuse_zero_calls(monkeypatch):
     monkeypatch.setenv("LEMON_MAX_CALLS", "0")
     with pytest.raises(ValueError):
         Settings.from_env()
+
+
+def test_the_voice_gets_a_spelling_that_sounds_right():
+    assert for_the_ear("Hi, I'm Lemon, Harshil's AI assistant.") == "Hi, I'm Lemon, Harshill's AI assistant."
+    assert for_the_ear("Harshill and Harshils") == "Harshill and Harshils"  # only the whole word

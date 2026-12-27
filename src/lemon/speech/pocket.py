@@ -1,6 +1,7 @@
 """Lemon's voice: Pocket TTS speaks while it is still thinking of the rest of the sentence, on the CPU."""
 
 import asyncio
+import re
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -10,6 +11,15 @@ from livekit.agents import DEFAULT_API_CONNECT_OPTIONS, APIConnectOptions, tts, 
 from pocket_tts import TTSModel
 
 VOICE_FILE = ".safetensors"
+# Words that the voice says wrong, and the spelling that makes it say them right. The caller still reads the real word.
+# Harshil chose this one by ear: with the real spelling, the end of his name got lost.
+SOUNDS_LIKE = {"Harshil": "Harshill"}
+
+
+def for_the_ear(text: str) -> str:
+    for word, sound in SOUNDS_LIKE.items():
+        text = re.sub(rf"\b{word}\b", sound, text)
+    return text
 
 
 class Pocket(tts.TTS):
@@ -62,7 +72,8 @@ class _Sentence(tts.ChunkedStream):
         loop, stop = asyncio.get_running_loop(), threading.Event()
 
         def speak() -> None:
-            for piece in self._tts._model.generate_audio_stream(self._tts._voice, self._input_text, stop=stop):
+            text = for_the_ear(self._input_text)
+            for piece in self._tts._model.generate_audio_stream(self._tts._voice, text, stop=stop):
                 if stop.is_set():
                     return
                 pcm = (piece.clamp(-1, 1) * 32767).to(torch.int16).numpy().tobytes()
