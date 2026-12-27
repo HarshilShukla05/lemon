@@ -25,8 +25,9 @@ def load(proc: JobProcess) -> None:
     settings = Settings.from_env()
     engines = language(settings.language)
     ears, voice = engines.ears(), engines.voice(settings.voice)
-    if hasattr(voice, "warm_up"):
-        voice.warm_up()
+    for engine in (ears, voice):
+        if hasattr(engine, "warm_up"):
+            engine.warm_up()
     proc.userdata.update(settings=settings, ears=ears, voice=voice)
 
 

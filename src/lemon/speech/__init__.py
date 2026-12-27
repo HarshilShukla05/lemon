@@ -13,10 +13,10 @@ class Language:
     """Takes the name or the path of a voice."""
 
 
-def _moonshine() -> stt.STT:
-    from .moonshine import Moonshine
+def _nemotron() -> stt.STT:
+    from .nemotron import Nemotron
 
-    return Moonshine()
+    return Nemotron()
 
 
 def _pocket(language: str) -> Callable[[str], tts.TTS]:
@@ -28,9 +28,8 @@ def _pocket(language: str) -> Callable[[str], tts.TTS]:
     return make
 
 
-# Moonshine is free for any use only in English. Its other languages have a non-commercial licence.
 LANGUAGES: dict[str, Language] = {
-    "en": Language(ears=_moonshine, voice=_pocket("english")),
+    "en": Language(ears=_nemotron, voice=_pocket("english")),
 }
 
 
