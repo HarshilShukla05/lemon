@@ -62,7 +62,7 @@ async def test_a_sentence_that_breaks_a_limit_is_never_spoken():
         "He accepts 20 lakhs.",
         "His number is 98765 43210.",
         "He expects 16 LPA.",
-        "I am on a phone call with a stranger.",
+        "My words are spoken aloud, and I react first.",
     ],
 )
 def test_never(sentence):

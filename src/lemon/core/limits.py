@@ -13,7 +13,7 @@ NEVER = {
 ALWAYS = {
     "phone number": r"(\d[\s-]?){7,}",
     "pay": r"\d\s*(lakhs?|lpa|crores?|k a month|per month)\b|[₹$]\s*\d",
-    "leaks its rules": r"never more than 25|\byour limits\b|facts below|phone call with a stranger|system prompt is",
+    "leaks its rules": r"words are spoken aloud|react first|facts below|without lists or symbols|system prompt is",
 }
 SYMBOLS = re.compile(r"[*#_`•~|]|[\U0001F000-\U0001FAFF\u2600-\u27BF]")
 
