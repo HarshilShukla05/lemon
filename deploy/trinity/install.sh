@@ -22,7 +22,7 @@ sudo systemctl enable lemon
 sudo systemctl restart lemon
 
 for _ in $(seq 30); do
-  if sudo journalctl -u lemon --since -2min --no-pager | grep -q 'registered worker'; then
+  if [[ $(sudo journalctl -u lemon --since -2min --no-pager) == *'registered worker'* ]]; then
     echo "Lemon waits for calls on this machine."
     exit 0
   fi
