@@ -81,7 +81,7 @@ flowchart LR
   B["Visitor's browser<br/>green key"] -- "1 POST /api/call" --> E["Cloudflare Worker<br/>Turnstile, limits, token"]
   B <-- "2 audio, WebRTC" --> R["LiveKit room<br/>small server in Mumbai"]
   A["Lemon worker, Python<br/>trinity, at home"] <-- "3 audio, dials out" --> R
-  A --- S["Ears: Moonshine"]
+  A --- S["Ears: Nemotron, CPU"]
   A --- L["Brain: an open model<br/>on the GPU (open decision)"]
   A --- T["Cloned voice: Pocket TTS"]
   A --> F[("Firestore<br/>calls, handoffs")]
@@ -95,7 +95,7 @@ flowchart LR
 | Call transport | WebRTC in the browser | Free for a caller in any country. No number exists, so no number can leak. |
 | Call server | [LiveKit](https://github.com/livekit/livekit), our own, on a small server in Mumbai | It needs a public address and a good line. It does no AI, so it stays small and cheap. |
 | Agent | LiveKit Agents, Python, on trinity | It dials out to the call server. No port opens at home. |
-| Ears | Moonshine base, on the CPU | 0.1 s for a sentence. It is weak with names, so this may change. |
+| Ears | Nemotron 0.6B, on the CPU | Good with names, and it listens while the caller speaks. |
 | Voice | Pocket TTS, on the CPU | First sound in about 0.1 s, and it clones a voice. |
 | Brain | A stand-in now. The 4 GB GPU is free for an open model. | Speech doesn't need the GPU. |
 | Storage | Firestore | Transactions for the handoff, and automatic deletion by age. Not built. |
@@ -184,7 +184,7 @@ stateDiagram-v2
 People notice a gap of more than about a second. *Target:* from the caller's last word to Lemon's first sound, half of the
 answers within 1.2 s, and 95% within 2.0 s.
 
-**Measured on 2026-12-27** with the stand-in brain, on one machine with 4 CPU cores (2.3 GHz), no GPU and no internet in between:
+**Measured on 2026-12-27** with the stand-in brain and the first ears (Moonshine), on one machine with 4 CPU cores (2.3 GHz), no GPU and no internet in between:
 
 | | One call, 0.3 s wait | Two calls at once, 0.55 s wait |
 |---|---|---|
@@ -195,10 +195,11 @@ answers within 1.2 s, and 95% within 2.0 s.
 |---|---|
 | From the first ring to the first word | 0.9 s |
 | Lemon stops after the caller interrupts | 0.83 s |
+| Silence with the final ears (Nemotron), one call, 0.55 s wait | 1.20 to 1.35 s |
 
 These are a few test calls, not statistics. The stand-in brain takes 0 ms. A real model adds its whole thinking time, and the internet adds
-its delay, so the target is not safe yet. What can win time back: ears that listen while the caller speaks, and an early start on the
-answer.
+its delay, so the target is not safe yet. What can win time back: finishing the
+last words while the detector still waits for the pause, and an early start on the answer.
 
 ## 7. The handoff
 
@@ -296,7 +297,7 @@ asks for a business document (GST, incorporation or Udyam) and says that India c
 |---|---|---|
 | 1. Done | The voice with a stand-in brain, and the page `/call/` | A scripted caller and two real browsers finish a call |
 | 2 | Real machines: the server in Mumbai, and trinity | A stranger calls from a phone on mobile data, and the times are measured again |
-| 3 | Harshil's cloned voice, and the final ears | Harshil approves the voice, and names come out right |
+| 3 | Harshil's cloned voice | Harshil approves it, and real Indian voices are understood |
 | 4 | The brain: facts, rules, an open model, and evals | 40 written calls pass |
 | 5 | The handoff and the booking | Ten test calls end right, the race included |
 | 6 | The hero phone, and the page goes public | Turnstile and the daily limit are on |
@@ -315,7 +316,7 @@ lemon/
 We read and ran the code of `livekit-server` 1.14.1, `livekit-agents` 1.9.7, `pocket-tts` 4.0.1 and `sherpa-onnx` 2.0.4. We saw the web pages only
 as search extracts, so check a price again before you pay.
 
-- Models: [Pocket TTS](https://github.com/kyutai-labs/pocket-tts), [Moonshine](https://github.com/moonshine-ai/moonshine), [Nemotron streaming](https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b)
+- Models: [Pocket TTS](https://github.com/kyutai-labs/pocket-tts), [Nemotron streaming](https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b)
 - LiveKit: [run your own server](https://docs.livekit.io/transport/self-hosting/vm/), [ports](https://docs.livekit.io/transport/self-hosting/ports-firewall/), [SIP participant](https://docs.livekit.io/reference/telephony/sip-participant/), [SIP API](https://docs.livekit.io/reference/telephony/sip-api/), [phone numbers](https://docs.livekit.io/telephony/start/phone-numbers/)
 - India: [Twilio voice guide](https://www.twilio.com/en-us/guidelines/in/voice), [Twilio prices](https://www.twilio.com/en-us/voice/pricing/in), [Plivo number documents](https://www.plivo.com/docs/numbers/rent-india-numbers), [Plivo India rules](https://www.plivo.com/docs/voice/concepts/india-calling), [2026 telecom rules](https://www.eservices.dot.gov.in/principal-telecom-services-rules-2026-new-era-telecom-authorisation-replaces-legacy-unified-licence), [one vendor guide on internet calls](https://www.telecmi.com/blog/voip-legal-in-india)
 - Server prices: [e2-small](https://gcloud-compute.com/e2-small.html)

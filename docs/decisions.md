@@ -17,9 +17,17 @@ Format: the choice, who made it, why, and what we rejected. Newest last.
   Hindi too.
 - **The page is `/call/` in the portfolio. The agent is in this repo.** The hero phone comes later, in the portfolio.
 
+- **The ears are Nemotron 0.6B.** 24 sentences with names, in 4 synthetic voices: Moonshine base got 42 of 256 words wrong and 36 of 48
+  names right, and lost 2 whole sentences. Nemotron got 11 words wrong and 41 names right, and lost nothing. It costs about 0.2 s more silence.
+  Not tested with real Indian voices yet.
+
 ## 2026-12-27, chosen while building. Harshil can change each one.
 
-- **Ears: Moonshine base (MIT for English).** A sentence takes about 0.1 s on two CPU threads. See "Open" for its weak side.
+- **Nemotron runs on the CPU, not on the GPU.** On a GPU it needs its full-size files, 2.4 GB. Trinity's GTX 1650 has 4 GB, and the AI model needs
+  that room. On the CPU the compact files (0.7 GB) are enough. They read 0.56 s of sound at a time: less work than small steps, and as exact.
+- **One call at a time.** With Nemotron, two calls at once on 4 CPU cores made answers slow (1.6 to 2.1 s of silence), and Lemon cut a sentence in two.
+  A second caller hears that Lemon is busy, and that is better than two bad calls. `LEMON_MAX_CALLS` changes it on a stronger machine.
+- **The ears work only while somebody speaks.** A small detector wakes them, so silence costs almost nothing.
 - **Voice: Pocket TTS (MIT code, CC BY 4.0 model).** First sound in 0.06 to 0.12 s on one CPU thread, and it can clone a voice.
 - **Turns: LiveKit's small local model.** It hears if a sentence sounds finished. Its licence allows use only with LiveKit Agents.
   The bigger version sends the audio to LiveKit.
@@ -32,8 +40,7 @@ Format: the choice, who made it, why, and what we rejected. Newest last.
 
 ## Open
 
-- **Better ears.** We made 24 sentences with names, in 4 synthetic voices, and let two models listen. Moonshine base: 42 of 256 words
-  wrong, 36 of 48 names right, and 2 whole sentences lost. Nemotron 0.6B: 12 words wrong, 43 names right, nothing lost. Nemotron needs two CPU
-  threads all the time for one call, or the GPU. We have no test with real Indian voices yet.
 - **The first AI model.** The stand-in brain takes 0 ms, so a real model adds its whole thinking time to the silence.
-- **How trinity protects a call from its CI jobs.**
+- **How trinity protects a call from its CI jobs.** It runs two GitHub runners and Discomp's executor on the same 6 cores.
+- **Is trinity fast enough?** Its Ryzen 5 4600H has no VNNI, a CPU feature that speeds up compact models. The test machine has it. `lemon bench`
+  on trinity answers this.
