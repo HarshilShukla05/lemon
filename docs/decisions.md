@@ -21,10 +21,18 @@ Format: the choice, who made it, why, and what we rejected. Newest last.
   names right, and lost 2 whole sentences. Nemotron got 11 words wrong and 41 names right, and lost nothing. It costs about 0.2 s more silence.
   Not tested with real Indian voices yet.
 
+- **The call server is an `e2-micro` in Mumbai, about $11.50 a month.** One test call used 2% of a core and 67 MB of memory. Its address is
+  `call.lemon.discomp.cloud`, because every part of Lemon goes under `lemon`.
+- **It starts in the project of tbot research, with its own network and identity.** We wanted a project only for Lemon. Google allows no more projects,
+  and no more projects with billing, until it raises the limits. `deploy/call-server/create.sh` builds the same server anywhere, so it can move.
+
 ## 2026-12-27, chosen while building. Harshil can change each one.
 
 - **Nemotron runs on the CPU, not on the GPU.** On a GPU it needs its full-size files, 2.4 GB. Trinity's GTX 1650 has 4 GB, and the AI model needs
   that room. On the CPU the compact files (0.7 GB) are enough. They read 0.56 s of sound at a time: less work than small steps, and as exact.
+- **Trinity is fast enough for one call.** `lemon bench` there: first sound after 166 ms, words ready 229 ms after the pause, 11 of 12 names
+  right. Its CPU was quiet. We don't know yet how it does during a CI job.
+- **The sound uses one UDP port, 7882, with TCP 7881 as a backup.** One open port is easier to guard than 10,000.
 - **One call at a time.** With Nemotron, two calls at once on 4 CPU cores made answers slow (1.6 to 2.1 s of silence), and Lemon cut a sentence in two.
   A second caller hears that Lemon is busy, and that is better than two bad calls. `LEMON_MAX_CALLS` changes it on a stronger machine.
 - **The ears work only while somebody speaks.** A small detector wakes them, so silence costs almost nothing.
@@ -42,5 +50,4 @@ Format: the choice, who made it, why, and what we rejected. Newest last.
 
 - **The first AI model.** The stand-in brain takes 0 ms, so a real model adds its whole thinking time to the silence.
 - **How trinity protects a call from its CI jobs.** It runs two GitHub runners and Discomp's executor on the same 6 cores.
-- **Is trinity fast enough?** Its Ryzen 5 4600H has no VNNI, a CPU feature that speeds up compact models. The test machine has it. `lemon bench`
-  on trinity answers this.
+- **Networks that allow only port 443.** A strict office can block both sound ports. A relay on port 443 (TURN) would fix it.
