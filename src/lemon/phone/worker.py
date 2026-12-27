@@ -36,7 +36,7 @@ async def brain(settings: Settings) -> Brain:
     if settings.brain_url:
         # A home model would think aloud for seconds before it speaks. A call can't wait for that.
         options = {"temperature": 0.6, "chat_template_kwargs": {"enable_thinking": False}}
-        model = Model(settings.brain_url, settings.brain_model, **options)
+        model = Model(settings.brain_url, settings.brain_model, settings.brain_key, **options)
         if await model.is_on():
             return LemonBrain(model)
         logging.getLogger("lemon.brain").warning("the model is off, so this call gets fixed sentences")

@@ -27,12 +27,15 @@ uv run --no-dev lemon models ${llama:+--brain}
 # The key comes from Secret Manager with your own Google sign-in. It is never shown, and only root can read the copy.
 pair=$(gcloud --project "$PROJECT" secrets versions access latest --secret=livekit-keys)
 [[ $pair == lemon*": "* ]] || { echo "The key has an unknown format."; exit 1; }
+brain_key=$(openssl rand -hex 24)
 sudo install -d -m 700 /etc/lemon
+sudo install -m 600 /dev/stdin /etc/lemon/brain.env <<<"LEMON_BRAIN_KEY=$brain_key"
 sudo install -m 600 /dev/stdin /etc/lemon/worker.env <<<"LIVEKIT_URL=wss://$DOMAIN
 LIVEKIT_API_KEY=${pair%%: *}
 LIVEKIT_API_SECRET=${pair#*: }
 LEMON_VOICE=${LEMON_VOICE:-alba}
-LEMON_BRAIN_URL=${llama:+http://127.0.0.1:8099/v1/}"
+LEMON_BRAIN_URL=${llama:+http://127.0.0.1:8099/v1/}
+LEMON_BRAIN_KEY=$brain_key"
 
 unit() {
   sed "s#@USER@#$USER#; s#@HOME@#$HOME#g; s#@LLAMA@#$llama#" "deploy/trinity/$1" | sudo install -m 644 /dev/stdin "/etc/systemd/system/$1"

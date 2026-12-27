@@ -1,7 +1,7 @@
 """Every setting, in one place. They come from the environment, so no secret is in the code."""
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 @dataclass(frozen=True)
@@ -12,6 +12,7 @@ class Settings:
     brain_url: str = ""
     """The language model's address, in the OpenAI format. Without one, Lemon uses fixed sentences."""
     brain_model: str = "local"
+    brain_key: str = field(default="none", repr=False)
     max_calls: int = 1
     max_call_seconds: float = 300
     silence_seconds: float = 12
@@ -25,6 +26,7 @@ class Settings:
             voice=e.get("LEMON_VOICE", cls.voice),
             brain_url=e.get("LEMON_BRAIN_URL", cls.brain_url),
             brain_model=e.get("LEMON_BRAIN_MODEL", cls.brain_model),
+            brain_key=e.get("LEMON_BRAIN_KEY", "none"),
             max_calls=int(e.get("LEMON_MAX_CALLS", cls.max_calls)),
             max_call_seconds=float(e.get("LEMON_MAX_CALL_SECONDS", cls.max_call_seconds)),
             silence_seconds=float(e.get("LEMON_SILENCE_SECONDS", cls.silence_seconds)),

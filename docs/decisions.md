@@ -70,6 +70,11 @@ Format: the choice, who made it, why, and what we rejected. Newest last.
 - **Lemon knows only what is public on the site.** Harshil offered his job notes too. They hold pay, notice period and address, and what a
   model doesn't know, nobody can talk out of it.
 - **The brain reads ahead while Lemon speaks.** When the caller answers, about 21 new tokens are left to read, not 46.
+- **Our own voice step passes each sentence on at once.** LiveKit holds a sentence back until the next one begins, and its text filter waited too.
+  In a test call on a slow machine that cost 2 to 3 seconds before each answer.
+- **Examples teach a small model better than rules.** Qwen asked for a name that it had just heard, although a rule forbids it. Five short
+  examples of good answers fixed that in our test calls, and they made it sound warmer.
+- **The model server wants a key.** Without one, any web page that is open on trinity could use the model.
 - **If the brain is off, a call gets the fixed sentences.** If it stops during a call, Lemon says so and points to the site.
 - **llama.cpp runs the model.** It was on trinity already, with the GPU support. The model server has no internet, and only the same machine reaches it.
 

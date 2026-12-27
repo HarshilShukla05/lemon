@@ -39,4 +39,6 @@ def server() -> list[str]:
 
 def run() -> None:
     command = [*server(), "-m", download(), *FLAGS]
+    if key := os.environ.get("LEMON_BRAIN_KEY"):
+        os.environ["LLAMA_API_KEY"] = key  # without a key, any web page open on this machine could use the model
     os.execvp(command[0], command)

@@ -7,6 +7,8 @@ StartLimitIntervalSec=0
 [Service]
 User=@USER@
 WorkingDirectory=@HOME@/lemon
+# The key that only the worker knows. Only root can read this file.
+EnvironmentFile=/etc/lemon/brain.env
 Environment=HF_HUB_OFFLINE=1
 Environment="LEMON_LLAMA=@LLAMA@"
 ExecStart=@HOME@/lemon/.venv/bin/lemon brain
