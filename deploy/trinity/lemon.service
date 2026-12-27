@@ -2,8 +2,8 @@
 [Unit]
 Description=Lemon, answers the calls
 Documentation=https://github.com/HarshilShukla05/lemon
-Wants=network-online.target
-After=network-online.target
+Wants=network-online.target lemon-brain.service
+After=network-online.target lemon-brain.service
 StartLimitIntervalSec=0
 
 [Service]

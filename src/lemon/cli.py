@@ -6,9 +6,14 @@ import sys
 from .config import Settings
 
 
-def models() -> None:
+def models(brain: bool) -> None:
     """Downloads every model, so that the first call doesn't wait for it."""
     from .speech import language
+
+    if brain:
+        from .home_model import download
+
+        download()
 
     s = Settings.from_env()
     engines = language(s.language)
@@ -47,8 +52,10 @@ def clone(recording: str, out: str) -> None:
 def main() -> None:
     p = argparse.ArgumentParser(prog="lemon", description="Lemon, an AI assistant that answers the phone.")
     sub = p.add_subparsers(dest="command", required=True)
-    sub.add_parser("models", help="download the speech models")
+    m = sub.add_parser("models", help="download the speech models")
+    m.add_argument("--brain", action="store_true", help="and the language model, 2.7 GB")
     sub.add_parser("worker", help="wait for calls and answer them")
+    sub.add_parser("brain", help="run the language model on this machine's GPU")
     sub.add_parser("bench", help="measure if this machine is fast enough")
     c = sub.add_parser("clone", help="make a voice from a recording of your own voice")
     c.add_argument("recording")
@@ -60,8 +67,14 @@ def main() -> None:
         from .bench import run
 
         run()
+    elif a.command == "brain":
+        from .home_model import run as run_brain
+
+        run_brain()
+    elif a.command == "models":
+        models(a.brain)
     else:
-        {"models": models, "worker": worker}[a.command]()
+        worker()
 
 
 if __name__ == "__main__":

@@ -14,8 +14,15 @@ if gcloud --project "$PROJECT" storage objects describe "gs://$PROJECT-voice/voi
 fi
 [[ -f $voice ]] && export LEMON_VOICE="$voice"
 
+# The brain needs an NVIDIA GPU and llama.cpp. Without them, Lemon still answers, with fixed sentences.
+llama=""
+for try in "$(command -v llama-server || true)" "$(command -v llama || echo "$HOME/.local/bin/llama") serve-child"; do
+  [[ -x ${try%% *} ]] && { llama=$try; break; }
+done
+nvidia-smi >/dev/null 2>&1 || llama=""
+
 uv sync --no-dev
-uv run --no-dev lemon models
+uv run --no-dev lemon models ${llama:+--brain}
 
 # The key comes from Secret Manager with your own Google sign-in. It is never shown, and only root can read the copy.
 pair=$(gcloud --project "$PROJECT" secrets versions access latest --secret=livekit-keys)
@@ -24,9 +31,28 @@ sudo install -d -m 700 /etc/lemon
 sudo install -m 600 /dev/stdin /etc/lemon/worker.env <<<"LIVEKIT_URL=wss://$DOMAIN
 LIVEKIT_API_KEY=${pair%%: *}
 LIVEKIT_API_SECRET=${pair#*: }
-LEMON_VOICE=${LEMON_VOICE:-alba}"
+LEMON_VOICE=${LEMON_VOICE:-alba}
+LEMON_BRAIN_URL=${llama:+http://127.0.0.1:8099/v1/}"
 
-sed "s#@USER@#$USER#; s#@HOME@#$HOME#g" deploy/trinity/lemon.service | sudo install -m 644 /dev/stdin /etc/systemd/system/lemon.service
+unit() {
+  sed "s#@USER@#$USER#; s#@HOME@#$HOME#g; s#@LLAMA@#$llama#" "deploy/trinity/$1" | sudo install -m 644 /dev/stdin "/etc/systemd/system/$1"
+}
+unit lemon.service
+if [[ -n $llama ]]; then
+  unit lemon-brain.service
+  sudo systemctl daemon-reload
+  sudo systemctl enable lemon-brain
+  sudo systemctl restart lemon-brain
+  for _ in $(seq 45); do curl -sf http://127.0.0.1:8099/health >/dev/null && break; sleep 2; done
+  if curl -sf http://127.0.0.1:8099/health >/dev/null; then
+    echo "The brain is on."
+  else
+    echo "The brain did not start, so Lemon uses fixed sentences until it does. The last lines of its log:"
+    sudo journalctl -u lemon-brain -n 15 --no-pager -o cat | cut -c1-300
+  fi
+else
+  echo "No NVIDIA GPU or no llama.cpp here, so Lemon uses fixed sentences."
+fi
 sudo systemctl daemon-reload
 sudo systemctl enable lemon
 sudo systemctl restart lemon

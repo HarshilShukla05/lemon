@@ -1,0 +1,29 @@
+# Lemon's brain on a machine with an NVIDIA GPU. install.sh fills in @USER@, @HOME@ and @LLAMA@.
+[Unit]
+Description=Lemon's brain, a language model on this machine's GPU
+Documentation=https://github.com/HarshilShukla05/lemon
+StartLimitIntervalSec=0
+
+[Service]
+User=@USER@
+WorkingDirectory=@HOME@/lemon
+Environment=HF_HUB_OFFLINE=1
+Environment="LEMON_LLAMA=@LLAMA@"
+ExecStart=@HOME@/lemon/.venv/bin/lemon brain
+Restart=always
+RestartSec=5
+CPUWeight=900
+MemoryMax=5G
+
+# It reads what strangers say, so it has no internet and writes nothing outside its own temporary folder.
+IPAddressDeny=any
+IPAddressAllow=localhost
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+ProtectControlGroups=yes
+InaccessiblePaths=-@HOME@/.ssh -@HOME@/.config/gcloud -@HOME@/.aws -@HOME@/.claude
+
+[Install]
+WantedBy=multi-user.target
