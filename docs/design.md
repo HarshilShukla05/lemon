@@ -82,7 +82,7 @@ flowchart LR
   B <-- "2 audio, WebRTC" --> R["LiveKit room<br/>small server in Mumbai"]
   A["Lemon worker, Python<br/>trinity, at home"] <-- "3 audio, dials out" --> R
   A --- S["Ears: Nemotron, CPU"]
-  A --- L["Brain: an open model<br/>on the GPU (open decision)"]
+  A --- L["Brain: Qwen3.5 4B<br/>on the GPU"]
   A --- T["Cloned voice: Pocket TTS"]
   A --> F[("Firestore<br/>calls, handoffs")]
   A -- "4 ring" --> H["Harshil's phone"]
@@ -97,7 +97,7 @@ flowchart LR
 | Agent | LiveKit Agents, Python, on trinity | It dials out to the call server. No port opens at home. |
 | Ears | Nemotron 0.6B, on the CPU | Good with names, and it listens while the caller speaks. |
 | Voice | Pocket TTS, on the CPU | First sound in about 0.1 s, and it clones a voice. |
-| Brain | A stand-in now. The 4 GB GPU is free for an open model. | Speech doesn't need the GPU. |
+| Brain | Qwen3.5 4B with llama.cpp, on the GPU | Free, private, and its first sentence is ready after 0.8 s. |
 | Storage | Firestore | Transactions for the handoff, and automatic deletion by age. Not built. |
 
 If trinity is off, no worker is there to answer. The page notices it after 10 seconds and offers a meeting.
@@ -119,6 +119,17 @@ If trinity is off, no worker is there to answer. The page notices it after 10 se
   one edited line.
 - **Unknown fact?** Lemon says "I don't know, I'll ask him" and adds it to the message. It never guesses about pay, notice
   period or dates.
+
+**Built so far:** the facts, the instructions and the limits (`core/facts.md`, `core/brain.py`, `core/limits.py`), and 22 written lines from callers
+(`evals/calls.py`). Not built: the `CallBrief`, the rules below, and every action except "end the call".
+
+### Later: a model of Harshil's own memories
+
+Harshil's idea: a model that is made of his own memories. It would be the brain of his private assistant, never of the calls.
+
+- **Fine-tuning teaches how he talks.** His own messages and talks can do that, on a rented GPU.
+- **Memories also need a store that the model reads.** Weights mix facts up, and nobody can correct or delete one memory in them.
+- **It serves only the owner role.** What is trained into a model can leak out of it, and a caller would try.
 
 ### The model proposes, the code decides
 
@@ -297,8 +308,8 @@ asks for a business document (GST, incorporation or Udyam) and says that India c
 |---|---|---|
 | 1. Done | The voice with a stand-in brain, and the page `/call/` | A scripted caller and two real browsers finish a call |
 | 2 | Real machines: the server in Mumbai, and trinity | A stranger calls from a phone on mobile data, and the times are measured again |
-| 3 | Harshil's cloned voice | Harshil approves it, and real Indian voices are understood |
-| 4 | The brain: facts, rules, an open model, and evals | 40 written calls pass |
+| 3. Voice done | Harshil's cloned voice | Harshil approves it, and real Indian voices are understood |
+| 4. Started | The brain: facts, rules, an open model, and evals | 40 written calls pass |
 | 5 | The handoff and the booking | Ten test calls end right, the race included |
 | 6 | The hero phone, and the page goes public | Turnstile and the daily limit are on |
 | Later | More languages, a number to dial, owner tools | Each has its own design note |

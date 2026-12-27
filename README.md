@@ -5,14 +5,14 @@ Lemon is Harshil Shukla's AI assistant. Its first job is to answer the phone.
 A visitor presses the green key on a page, and talks to Lemon in the browser. Everything runs on our own machines with open models: no
 audio goes to an AI company.
 
-**Status (2026-12-27):** the voice is live. It greets, listens, answers, can be interrupted and hangs up. The brain is a stand-in without
-AI, and Lemon can't connect a caller to Harshil yet.
+**Status (2026-12-27):** the voice is live. It greets, listens, answers, can be interrupted and hangs up. The brain is a small
+open model that runs at home. Lemon can't connect a caller to Harshil yet.
 
 ```
 browser  <--WebRTC-->  call server (LiveKit, Go)  <--WebRTC-->  lemon worker (Python)
                                                                   ears:  Nemotron, and Moonshine for short words
                                                                   turns: LiveKit's local model
-                                                                  brain: src/lemon/core
+                                                                  brain: Qwen3.5 4B, inside the limits of src/lemon/core
                                                                   voice: Pocket TTS
 ```
 
@@ -38,6 +38,14 @@ LIVEKIT_URL=ws://127.0.0.1:7880 LIVEKIT_API_KEY=devkey LIVEKIT_API_SECRET=secret
 
 The page is `/call/` in the portfolio repo.
 
+Lemon then talks in fixed sentences. For the real brain you need a GPU with 4 GB and [llama.cpp](https://github.com/ggml-org/llama.cpp):
+
+```bash
+uv run lemon models --brain && uv run lemon brain
+```
+
+Then start the worker with `LEMON_BRAIN_URL=http://127.0.0.1:8099/v1/`.
+
 Is your machine fast enough? This says it in about a minute:
 
 ```bash
@@ -48,6 +56,9 @@ uv run lemon bench
 |---|---|---|
 | `LEMON_LANGUAGE` | `en` | A key of `LANGUAGES` in `src/lemon/speech/__init__.py` |
 | `LEMON_VOICE` | `alba` | A voice of Pocket TTS, or a file made with `lemon clone` |
+| `LEMON_BRAIN_URL` | none | A language model with the OpenAI API. Without one, Lemon uses fixed sentences |
+| `LEMON_BRAIN_MODEL` | `local` | Its name, if the server has more than one |
+| `LEMON_LLAMA` | found by itself | The command that starts llama.cpp's server, for `lemon brain` |
 | `LEMON_MAX_CALLS` | `1` | Calls at the same time on this machine |
 | `LEMON_MAX_CALL_SECONDS` | `300` | |
 | `LEMON_SILENCE_SECONDS` | `12` | Then Lemon asks "Are you still there?", and the second time it hangs up |
@@ -72,10 +83,11 @@ Clone only your own voice. Recordings and voice files stay out of Git.
 uv run pytest -m "not models and not call"
 ```
 
-`-m models` runs the real speech models. `-m call -s` phones a running server and worker (with `LEMON_MAX_CALLS=2`) and speaks to Lemon.
+`python evals/calls.py <url> <model>` lets 22 lines from invented callers talk to a brain. `-m models` runs the real speech models. `-m call -s` phones a running server and worker (with `LEMON_MAX_CALLS=2`) and speaks to Lemon.
 
 ## Credits
 
 The voice is [Pocket TTS](https://github.com/kyutai-labs/pocket-tts) by Kyutai (model: CC BY 4.0). The ears are
 [Nemotron streaming](https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b) by NVIDIA (NVIDIA Open Model License) and [Moonshine](https://github.com/moonshine-ai/moonshine) (MIT), in the format of
-[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).
+[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx). The brain is [Qwen3.5](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF) by Alibaba (Apache 2.0),
+served by [llama.cpp](https://github.com/ggml-org/llama.cpp).

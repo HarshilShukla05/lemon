@@ -34,6 +34,11 @@ Format: the choice, who made it, why, and what we rejected. Newest last.
 - **The voice is lively.** It gets the most freedom that keeps the words clear (0.9, more melody), speaks 10% faster at the same pitch, and skips
   dead air before a sentence.
 
+- **The first brain is Qwen3.5 4B on trinity's GPU.** It got the same 22 written lines as the others. On the GTX 1650 its first sentence is ready
+  after 0.8 s, it costs nothing, and no company reads what callers say. Rejected: Bonsai 9B (1.0 s, asked for things that it had just heard),
+  Qwen3.5 2B ("I am Harshil Shukla!"). Gemini 3.5 Flash-Lite gave the best answers in 0.5 to 0.7 s, and it is the backup: it speaks the same API.
+- **Clerk and Clipper gave up trinity's GPU for it.** Clerk has a second node in Google Cloud.
+
 ## 2026-12-27, chosen while building. Harshil can change each one.
 
 - **Nemotron runs on the CPU, not on the GPU.** On a GPU it needs its full-size files, 2.4 GB. Trinity's GTX 1650 has 4 GB, and the AI model needs
@@ -60,7 +65,15 @@ Format: the choice, who made it, why, and what we rejected. Newest last.
 - **Each call has its own process.** A crash ends one call, not all. The price is about 0.6 GB of memory for a waiting process, and up to 1.4 GB in
   a call.
 
+- **Plain code reads every sentence before the voice does.** Qwen said "I am Harshil" in Hindi. So code holds back a sentence that claims to be him,
+  promises something, or holds a phone number or pay. A better instruction makes a mistake rare, and code makes it impossible for these patterns.
+- **Lemon knows only what is public on the site.** Harshil offered his job notes too. They hold pay, notice period and address, and what a
+  model doesn't know, nobody can talk out of it.
+- **The brain reads ahead while Lemon speaks.** When the caller answers, about 21 new tokens are left to read, not 46.
+- **If the brain is off, a call gets the fixed sentences.** If it stops during a call, Lemon says so and points to the site.
+- **llama.cpp runs the model.** It was on trinity already, with the GPU support. The model server has no internet, and only the same machine reaches it.
+
 ## Open
 
-- **The first AI model.** The stand-in brain takes 0 ms, so a real model adds its whole thinking time to the silence.
+- **All three models at once.** Ears, voice and brain together in one call on trinity are not measured yet.
 - **Networks that allow only port 443.** A strict office can block both sound ports. A relay on port 443 (TURN) would fix it.
