@@ -1,0 +1,29 @@
+"""Every setting, in one place. They come from the environment, so no secret is in the code."""
+
+import os
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Settings:
+    language: str = "en"
+    voice: str = "alba"
+    """A voice that ships with the model, or a path to a saved voice (`lemon clone`)."""
+    max_calls: int = 1
+    max_call_seconds: float = 300
+    silence_seconds: float = 12
+    """After this much silence Lemon asks if the caller is there. After the second time, it ends the call."""
+
+    @classmethod
+    def from_env(cls) -> "Settings":
+        e = os.environ
+        s = cls(
+            language=e.get("LEMON_LANGUAGE", cls.language),
+            voice=e.get("LEMON_VOICE", cls.voice),
+            max_calls=int(e.get("LEMON_MAX_CALLS", cls.max_calls)),
+            max_call_seconds=float(e.get("LEMON_MAX_CALL_SECONDS", cls.max_call_seconds)),
+            silence_seconds=float(e.get("LEMON_SILENCE_SECONDS", cls.silence_seconds)),
+        )
+        if s.max_calls < 1 or s.max_call_seconds <= 0 or s.silence_seconds <= 0:
+            raise ValueError("LEMON_MAX_CALLS, LEMON_MAX_CALL_SECONDS and LEMON_SILENCE_SECONDS must be above zero")
+        return s
