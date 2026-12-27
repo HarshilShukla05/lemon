@@ -20,14 +20,12 @@ class StubSession:
             yield Do(Action.END_CALL)
         elif self._turn == 1:
             if any(w in words for w in JOB):
-                yield Say("That sounds like a job.")
-                yield Say("What's your name, and which company is it?")
+                yield Say("Great. Your name, and which company?")
             else:
-                yield Say("Got it. What's your name?")
+                yield Say("Sure. Your name?")
         elif self._turn == 2:
-            yield Say("Thank you.")
-            yield Say("I'm still being built, so I can't connect you to Harshil yet.")
-            yield Say("Please use the contact form on the site. You can keep talking to test me, or say goodbye.")
+            yield Say("Thanks. I can't connect you to Harshil yet.")
+            yield Say("Please pick a time with him on the site.")
         else:
             yield Say(f"I heard: {text}")
 

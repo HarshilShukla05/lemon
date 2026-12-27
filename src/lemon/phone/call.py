@@ -2,7 +2,6 @@
 
 import asyncio
 import logging
-from pathlib import Path
 
 from livekit.agents import Agent, AgentSession, JobContext, inference, stt, tts
 from livekit.agents.voice import ConversationItemAddedEvent, UserStateChangedEvent, room_io
@@ -13,18 +12,12 @@ from .bridge import CoreModel
 
 log = logging.getLogger("lemon.call")
 
+# The code says this, not the brain, so no brain can skip it.
 WHO = "Hi, I'm Lemon, Harshil's AI assistant."
-STOCK_VOICE = "I'm an AI, not a person."
-CLONED_VOICE = "This is an AI copy of Harshil's voice, not him."
-ASK = "Are you calling about a job, or something else?"
-STILL_THERE = "Are you still there?"
-NO_ANSWER = "I can't hear you, so I'll end the call. Goodbye!"
-TIME_UP = "We've reached the time limit for a call, so I have to stop here. Thanks for calling. Goodbye!"
-
-
-def greeting(voice: str) -> str:
-    """The code says this, not the brain, so no brain can skip it."""
-    return f"{WHO} {CLONED_VOICE if Path(voice).suffix else STOCK_VOICE}"
+ASK = "Is this about a job, or something else?"
+STILL_THERE = "Are you there?"
+NO_ANSWER = "I can't hear you. Goodbye!"
+TIME_UP = "We're out of time. Thanks for calling. Goodbye!"
 
 
 class Call:
@@ -62,7 +55,7 @@ class Call:
             record=False,  # no audio and no transcript leaves this machine
         )
         self._start(self._time_limit())
-        await self.session.say(greeting(self._settings.voice), allow_interruptions=False)
+        await self.session.say(WHO, allow_interruptions=False)
         self.session.say(ASK)
 
     def _start(self, work) -> None:

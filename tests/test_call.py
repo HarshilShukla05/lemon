@@ -154,8 +154,8 @@ async def test_a_caller_can_interrupt(person):
     await person.quiet(1.2)
     await person.say("Hello, I have a question.")
     _, end = await person.speak("My name is Asha.")
-    await person.answer(end)  # this answer takes about 10 seconds
-    await asyncio.sleep(1.5)
+    await person.answer(end)  # this answer takes about 5 seconds
+    await asyncio.sleep(1)
     began, _ = await person.speak("Sorry, please stop, I need to say one more thing.")
     during = [t for t in person.sound_at if began < t < began + 6]
     # Lemon must fall silent while the caller still speaks. Then it may answer.

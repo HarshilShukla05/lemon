@@ -2,7 +2,7 @@ import pytest
 
 from lemon.config import Settings
 from lemon.core import Action, Do, Role, Say, StubBrain
-from lemon.phone.call import greeting
+from lemon.phone.call import WHO
 from lemon.speech import language
 from lemon.speech.pocket import for_the_ear
 
@@ -29,14 +29,8 @@ async def test_goodbye_ends_the_call_after_the_last_words():
     assert isinstance(steps[0], Say) and steps[-1] == Do(Action.END_CALL)
 
 
-@pytest.mark.parametrize("voice", ["alba", "voices/harshil.safetensors"])
-def test_the_greeting_always_says_ai(voice):
-    assert "AI assistant" in greeting(voice)
-
-
-def test_only_a_cloned_voice_is_called_a_copy():
-    assert "copy of Harshil's voice" in greeting("voices/harshil.safetensors")
-    assert "copy" not in greeting("alba")
+def test_the_first_sentence_says_ai():
+    assert "AI assistant" in WHO
 
 
 def test_an_unknown_language_names_the_known_ones():

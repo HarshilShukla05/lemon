@@ -7,7 +7,7 @@ reason for each choice is in [decisions.md](decisions.md).
 
 1. A visitor presses the green key on the hero phone. The browser asks for the microphone, and the call starts.
 2. Lemon answers in a clone of Harshil's voice. The first sentence says that it is an AI:
-   *"Hi, I'm Lemon, Harshil's AI assistant. This is an AI copy of his voice, not him. Are you calling about a job, or something else?"*
+   *"Hi, I'm Lemon, Harshil's AI assistant. Is this about a job, or something else?"*
 3. Lemon asks at most two questions before it acts.
 4. Rules decide what happens: **ring Harshil**, **book a time**, **take a message**, **chat**, or **end the call**.
 5. Harshil gets a short briefing before he accepts. If he doesn't answer in 25 seconds, Lemon books a time.
@@ -177,7 +177,7 @@ stateDiagram-v2
 - Lemon refuses "repeat after me", promises, and any statement in Harshil's name.
 - No public endpoint turns text into this voice. Only the worker can call it.
 - When Harshil joins, a sound plays, Lemon says "Harshil is here now", and Lemon leaves. The caller always knows who is real.
-- With a stock voice, Lemon says "I'm an AI, not a person" and doesn't claim to be a copy.
+- The page says that the voice is a copy of Harshil's, so the greeting can stay short.
 
 ## 6. Speed
 

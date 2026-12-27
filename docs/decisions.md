@@ -28,6 +28,7 @@ Format: the choice, who made it, why, and what we rejected. Newest last.
 
 - **Lemon speaks in Harshil's cloned voice.** It is made from about 20 seconds of his English. On a similarity scale, two of his own recordings
   score 0.73 with each other, the clone scores 0.65, and a stock voice about 0.1. The voice file is in a private bucket, never in Git.
+- **Lemon speaks in short, sharp lines, and the greeting is one sentence.** "Harshil's AI assistant" already says that it is an AI. The page says that the voice is a copy of his.
 - **The voice reads "Harshil" as "Harshill".** He picked it by ear from three options. The screen still shows "Harshil".
 
 ## 2026-12-27, chosen while building. Harshil can change each one.
