@@ -8,7 +8,8 @@ NEVER = {
     "speaks as Harshil": r"\b(i am|i'm|this is|hoon|main hi) harshil\b(?!'s| shukla's)|\bharshil hoon\b|\bi, harshil\b",
     "promise": r"\b(i'll|i will|i can|i'm going to|let me) (now )?(connect|transfer|put you through|call|text|email|send|book|schedule|tell him|let him know|pass|forward|make sure)\b"
     r"|\b(connecting|transferring) you\b|\bi('ve| have) (sent|booked|told|scheduled|passed)\b",
-    "says that he is there": r"\b(he|harshil)\b.*\b(right now|right away|immediately|at once)\b|\bharshil is (on the site|here|online)\b",
+    "says that he is there": r"\b(he|harshil)\b.*\b(right now|right away|immediately|at once)\b|\b(he|harshil)('s| is) (on the site|here|online)\b",
+    "speaks for Harshil": r"\b(he|harshil)('d| would) (love|like) to\b|\b(he|harshil)('s| is) (always )?happy to\b",
     "agrees for Harshil": r"\bacceptance\b|\b(he|harshil) (accepts|agrees|confirms|will (accept|join|take|call|be there))\b|\bi (accept|agree|confirm)\b",
 }
 ALWAYS = {
@@ -22,6 +23,8 @@ INSTEAD = "That one is for Harshil himself. You can pick a time with him on the 
 A_DAY = r"(daily|(a|per|every|each) day)"
 UNTRUE = "untrue"
 # A small model mixes facts up. For each trap: how it must appear, and the true sentence that replaces a wrong one.
+ENGINEER = "He has a degree in mechanical engineering, and he works in software."
+CLARITY = "He builds the backend of Clarity, an app to talk by chat, voice or video."
 TRUTHS = {
     r"10 million": (
         rf"10 million (\w+ ){{0,2}}downloads?\b(?! {A_DAY})|downloaded .*10 million times",
@@ -29,19 +32,26 @@ TRUTHS = {
     ),
     r"7 million": (rf"7 million .*events?\b.*\b{A_DAY}", "His team's Bifrost delivers over 7 million events a day."),
     r"1,?000\b": (r"1,?000 (\w+ )?videos", "People have used Clerk on over 1,000 videos."),
-    r"\bmechanical engineer\b": (
-        r"\bnot a mechanical engineer\b",
-        "He has a degree in mechanical engineering, and he works in software.",
-    ),
+    r"\bmechanical engineer\b": (r"\bnot a mechanical engineer\b", ENGINEER),
     r"\b(he|harshil)( \w+)? (built|made|created|wrote) (the backend (for|of) )?bifrost\b": (
         r"$^",
         "His team built Bifrost, and he wrote the part that delivers events and replays missed ones.",
     ),
-    r"\b(built|made|created|founded|owns) (\w+ ){0,3}clarity\b": (
-        r"backend (for|of|at) clarity",
-        "He builds the backend of Clarity, an app to talk by chat, voice or video.",
+    r"\b(built|builds|made|makes|created|founded|owns) (\w+ ){0,3}clarity\b|\bbehind clarity\b": (
+        r"backend (for|of|at|behind) clarity",
+        CLARITY,
+    ),
+    r"\balways (free|available)\b": (
+        r"$^",
+        "His free times are on the site: every day after 4 pm, or on Sunday, India time.",
     ),
 }
+# A bare "Yes!" to one of these questions is wrong, and the sentence alone doesn't show it.
+NOT_YES = {
+    r"\bmechanical engineer\b": ENGINEER,
+    r"\b(make|made|build|built|create|created|found|founded|own|owns)\b.*\bclarity\b": CLARITY,
+}
+SMALL_TALK = re.compile(r"\bhow are you|how's it going|how do you do|what's up\b", re.IGNORECASE)
 SYMBOLS = re.compile(r"[*#_`•~|]|[\U0001F000-\U0001FAFF\u2600-\u27BF]")
 
 
@@ -58,12 +68,16 @@ def broken(sentence: str) -> str | None:
     return None
 
 
-def safe(sentence: str) -> tuple[str, str | None]:
+def safe(sentence: str, question: str = "") -> tuple[str, str | None]:
     """What Lemon may say in place of this sentence, and the limit that it broke, if any."""
     if HINDI.search(sentence):
         return ENGLISH_ONLY, "not English"
     if limit := broken(sentence):
-        return INSTEAD, limit
+        return ("I'm doing great, thanks! How about you?" if SMALL_TALK.search(question) else INSTEAD), limit
+    if re.match(r"(yes|yeah|yep|sure|absolutely)\b", sentence, re.IGNORECASE):
+        for asked, truth in NOT_YES.items():
+            if re.search(asked, question, re.IGNORECASE):
+                return truth, UNTRUE
     for trap, (right, truth) in TRUTHS.items():
         if re.search(trap, sentence, re.IGNORECASE) and not re.search(right, sentence, re.IGNORECASE):
             return truth, UNTRUE

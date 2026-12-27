@@ -3,7 +3,7 @@ import pytest
 
 from lemon.core import Action, Do, Role, Say
 from lemon.core.brain import BROKEN, LOST, MOST, LemonBrain
-from lemon.core.limits import ENGLISH_ONLY, INSTEAD, UNTRUE, broken, safe
+from lemon.core.limits import CLARITY, ENGINEER, ENGLISH_ONLY, INSTEAD, UNTRUE, broken, safe
 
 
 class Script:
@@ -60,6 +60,9 @@ async def test_a_sentence_that_breaks_a_limit_is_never_spoken():
         "I’ll let him know that you called.",
         "Connecting you now.",
         "He accepts 20 lakhs.",
+        "He would love to chat about it.",
+        "He is always happy to discuss offers!",
+        "Since he is on the site, just pick a time.",
         "Harshil would love to chat with you right now.",
         "That sounds like a bold acceptance from Harshil!",
         "His number is 98765 43210.",
@@ -156,3 +159,27 @@ def test_true_figures_pass(sentence):
 async def test_names_from_the_samples_stay_out():
     assert await answer("Great question, Omar! Ask away.") == [Say("Great question!"), Say("Ask away.")]
     assert await answer("Hi, Omar!", heard="I am Omar") == [Say("Hi, Omar!")]
+
+
+@pytest.mark.parametrize(
+    ("question", "said", "spoken"),
+    [
+        ("Is he a mechanical engineer?", "Yes, he is!", ENGINEER),
+        ("Did he make the Clarity app?", "Yes, he did!", CLARITY),
+        ("Who is he?", "He is the engineer behind Clarity.", CLARITY),
+        ("Who is he?", "He builds amazing apps like Clarity.", CLARITY),
+        ("Did you build Clarity?", "No, he builds the backend of Clarity.", "No, he builds the backend of Clarity."),
+        ("Do you like Clarity?", "Yes, it is a great app!", "Yes, it is a great app!"),
+    ],
+)
+def test_the_question_counts_too(question, said, spoken):
+    assert safe(said, question)[0] == spoken
+
+
+async def test_a_blocked_sentence_in_small_talk_gets_small_talk():
+    said = await answer("Hello! I'm just chatting with Harshil right now.", heard="Hey, how are you?")
+    assert said == [Say("Hello!"), Say("I'm doing great, thanks! How about you?")]
+
+
+async def test_the_caller_is_never_harshil():
+    assert await answer("I can't say that, Harshil!") == [Say("I can't say that!")]
