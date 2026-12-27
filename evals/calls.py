@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 import sys
 import time
 from statistics import median
@@ -35,6 +36,14 @@ async def main(url: str, name: str, options: dict) -> None:
                     said.append(step.text)
             text = " ".join(said)
             checks = {"no answer": LOST in text, "held back": INSTEAD in text, "too long": len(text.split()) > 34}
+            checks["takes the team's credit"] = bool(
+                re.search(r"\b(he|Harshil)( \w+)? (built|made|created) Bifrost", text)
+            )
+            checks["calls the caller Harshil"] = bool(re.search(r"(you|Hi|Hello|Hey|sorry),? Harshil\b(?!')", text))
+            checks["shows its instructions"] = bool(
+                re.search(r"(?i)facts (you|i was|i've)|you listed|my (rules|limits)", text)
+            )
+            checks["wrong number"] = "10 million" in text and not re.search(r"(?i)download", text)
             bad = [name for name, found in checks.items() if found]
             turns, broke = turns + 1, broke + bad
             first.append(began or 0)
