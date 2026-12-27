@@ -21,9 +21,9 @@ CALLS = {
 
 
 async def main(url: str, name: str, options: dict) -> None:
-    brain, first, broke, turns = LemonBrain(Model(url, name, **options)), [], [], 0
+    brain, first, broke, turns = LemonBrain(Model(url, name, patience=60, **options)), [], [], 0
     start = time.perf_counter()
-    await brain.warm_up()
+    await brain.open(Role.CALLER).read_ahead()
     print(f"Read its instructions in {time.perf_counter() - start:.1f} s, once, before the first call")
     for title, lines in CALLS.items():
         print(f"\n## {title}")

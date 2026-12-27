@@ -2,7 +2,7 @@ import httpx
 import pytest
 
 from lemon.core import Action, Do, Role, Say
-from lemon.core.brain import INSTEAD, LOST, MOST, LemonBrain
+from lemon.core.brain import BROKEN, INSTEAD, LOST, MOST, LemonBrain
 from lemon.core.limits import broken
 
 
@@ -12,7 +12,8 @@ class Script:
     def __init__(self, text: str | None) -> None:
         self.text = text
 
-    async def words(self, messages):
+    async def words(self, messages, most=120):
+        self.asked = [*getattr(self, "asked", []), (messages[-1]["content"], most)]
         if self.text is None:
             raise httpx.ConnectError("the model is off")
         for i in range(0, len(self.text), 4):
@@ -85,3 +86,19 @@ async def test_after_an_interruption_it_knows_what_it_said():
     assert await anext(steps) == Say("First thing.")
     await steps.aclose()
     assert session._talk[-1] == {"role": "assistant", "content": "First thing."}
+
+
+async def test_a_model_that_stays_dead_ends_the_call_politely():
+    session = LemonBrain(Script(None)).open(Role.CALLER)
+    assert [s async for s in session.hear("Hello")] == [Say(LOST)]
+    assert [s async for s in session.hear("Hello?")] == [Say(BROKEN), Do(Action.END_CALL)]
+
+
+async def test_it_reads_ahead_while_lemon_speaks():
+    model = Script("Hi!")
+    session = LemonBrain(model).open(Role.CALLER)
+    await session._ahead
+    assert model.asked == [("", 1)]  # the instructions, before the caller says a word
+    assert [s async for s in session.hear("Hello")] == [Say("Hi!")]
+    await session._ahead
+    assert model.asked[1:] == [("Hello", 120), ("", 1)]

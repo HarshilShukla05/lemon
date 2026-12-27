@@ -1,5 +1,6 @@
 """Lemon's brain: a language model talks, and plain code keeps it inside its limits."""
 
+import asyncio
 import json
 import logging
 import re
@@ -38,6 +39,7 @@ Facts:
 GOODBYE = re.compile(r"\b(bye|goodbye|hang up|that's all|that is all)\b", re.IGNORECASE)
 SENTENCE = re.compile(r"(?<=[.!?])\s+")
 LOST = "Sorry, I lost my thought for a second. Could you say that again?"
+BROKEN = "Sorry, my brain just stopped working! Please pick a time with Harshil on the site. Goodbye!"
 INSTEAD = "That one is for Harshil himself. You can pick a time with him on the site."
 MOST = 3  # sentences in one answer
 
@@ -45,14 +47,20 @@ MOST = 3  # sentences in one answer
 class Model:
     """Any server that speaks the OpenAI chat format: llama.cpp or Ollama at home, or Gemini in Google Cloud."""
 
-    def __init__(self, url: str, name: str, key: str = "none", **options) -> None:
+    def __init__(self, url: str, name: str, key: str = "none", patience: float = 8, **options) -> None:
         self._name, self._options = name, options
         self._http = httpx.AsyncClient(
-            base_url=url, headers={"authorization": f"Bearer {key}"}, timeout=httpx.Timeout(20, connect=2)
+            base_url=url, headers={"authorization": f"Bearer {key}"}, timeout=httpx.Timeout(patience, connect=1)
         )
 
-    async def words(self, messages: list[dict[str, str]]) -> AsyncIterator[str]:
-        body = {"model": self._name, "messages": messages, "stream": True, "max_tokens": 120, **self._options}
+    async def is_on(self) -> bool:
+        try:
+            return (await self._http.get("models", timeout=1)).is_success
+        except httpx.HTTPError:
+            return False
+
+    async def words(self, messages: list[dict[str, str]], most: int = 120) -> AsyncIterator[str]:
+        body = {"model": self._name, "messages": messages, "stream": True, "max_tokens": most, **self._options}
         async with self._http.stream("POST", "chat/completions", json=body) as answer:
             answer.raise_for_status()
             async for line in answer.aiter_lines():
@@ -66,6 +74,16 @@ class LemonSession:
     def __init__(self, model: Model) -> None:
         self._model = model
         self._talk: list[dict[str, str]] = [{"role": "system", "content": RULES}]
+        self._failed = 0  # times in a row
+        self._ahead: asyncio.Task[None] | None = None
+
+    async def read_ahead(self) -> None:
+        """The model reads the talk so far while Lemon speaks. When the caller answers, only the new words are left to read."""
+        try:
+            async for _ in self._model.words([*self._talk, {"role": "user", "content": ""}], most=1):
+                pass
+        except (httpx.HTTPError, ValueError):
+            pass  # the next real answer finds out, and says so
 
     async def hear(self, text: str) -> AsyncIterator[Say | Do]:
         self._talk.append({"role": "user", "content": text})
@@ -76,7 +94,8 @@ class LemonSession:
                     yield Say(sentence)
         finally:  # a caller who interrupts closes this early, and Lemon must still know what it said
             self._talk.append({"role": "assistant", "content": " ".join(said) or "..."})
-        if GOODBYE.search(text):
+            self._ahead = asyncio.create_task(self.read_ahead())
+        if GOODBYE.search(text) or self._failed == 2:
             yield Do(Action.END_CALL)
 
     async def _kept_inside(self, said: list[str]) -> AsyncIterator[str]:
@@ -89,12 +108,13 @@ class LemonSession:
                     said.append(INSTEAD if limit else sentence)
                     yield said[-1]
                     if limit or len(said) == MOST:
-                        return
+                        break
         except (httpx.HTTPError, ValueError) as error:
             log.warning("the model failed: %s", type(error).__name__)
+        self._failed = 0 if said else self._failed + 1
         if not said:
-            said.append(LOST)
-            yield LOST
+            said.append(LOST if self._failed == 1 else BROKEN)
+            yield said[-1]
 
     async def _sentences(self) -> AsyncIterator[str]:
         rest = ""
@@ -111,10 +131,7 @@ class LemonBrain:
     def __init__(self, model: Model) -> None:
         self._model = model
 
-    async def warm_up(self) -> None:
-        """The model reads its long instructions once, before the first call. After that it remembers them."""
-        async for _ in self._model.words([{"role": "system", "content": RULES}, {"role": "user", "content": "Hi"}]):
-            pass
-
     def open(self, role: Role) -> LemonSession:
-        return LemonSession(self._model)
+        session = LemonSession(self._model)
+        session._ahead = asyncio.create_task(session.read_ahead())  # the instructions, during the greeting
+        return session

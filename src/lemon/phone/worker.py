@@ -31,18 +31,22 @@ def load(proc: JobProcess) -> None:
     proc.userdata.update(settings=settings, ears=ears, voice=voice)
 
 
-def brain(settings: Settings) -> Brain:
-    if not settings.brain_url:
-        return StubBrain()
-    # A home model would think aloud for seconds before it speaks. A call can't wait for that.
-    options = {"temperature": 0.6, "chat_template_kwargs": {"enable_thinking": False}}
-    return LemonBrain(Model(settings.brain_url, settings.brain_model, **options))
+async def brain(settings: Settings) -> Brain:
+    """If the model is off, a caller gets fixed sentences. That is better than a call that nobody answers."""
+    if settings.brain_url:
+        # A home model would think aloud for seconds before it speaks. A call can't wait for that.
+        options = {"temperature": 0.6, "chat_template_kwargs": {"enable_thinking": False}}
+        model = Model(settings.brain_url, settings.brain_model, **options)
+        if await model.is_on():
+            return LemonBrain(model)
+        logging.getLogger("lemon.brain").warning("the model is off, so this call gets fixed sentences")
+    return StubBrain()
 
 
 async def answer(ctx: JobContext) -> None:
     await ctx.connect()
     u = ctx.proc.userdata
-    await Call(ctx, u["settings"], brain(u["settings"]), u["ears"], u["voice"]).run()
+    await Call(ctx, u["settings"], await brain(u["settings"]), u["ears"], u["voice"]).run()
 
 
 def make_server(settings: Settings) -> AgentServer:
