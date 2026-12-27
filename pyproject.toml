@@ -9,6 +9,7 @@ dependencies = [
     "livekit-agents==1.9.7",   # the voice framework: rooms, turn-taking, interruptions
     "pocket-tts==4.0.1",       # the voice
     "sherpa-onnx==2.0.4",      # runs the ears (Nemotron)
+    "voxlock==1.4.0",          # keeps the caller's voice, takes out other people and noise
     "huggingface-hub>=1.0",    # downloads the models
     "httpx>=0.28",             # talks to the language model
     "numpy>=2",

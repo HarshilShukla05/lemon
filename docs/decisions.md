@@ -39,6 +39,16 @@ Format: the choice, who made it, why, and what we rejected. Newest last.
   Qwen3.5 2B ("I am Harshil Shukla!"). Gemini 3.5 Flash-Lite gave the best answers in 0.5 to 0.7 s, and it is the backup: it speaks the same API.
 - **Clerk and Clipper gave up trinity's GPU for it.** Clerk has a second node in Google Cloud.
 
+- **VoxLock isolates the caller's voice before Lemon listens.** Harshil's calls showed that breath stopped Lemon. LiveKit has two smart parts for
+  this, and both run only in its paid cloud. VoxLock is open and runs on trinity's CPU. On 7 real recordings of Krisp's public test set, the other
+  person went from 203 words to 0, and the caller kept 227 of 228. It costs about 0.12 s and most of one CPU core.
+  Rejected: LiveKit Cloud, and a voice check of our own (it took the caller for somebody else after one short sentence).
+- **Only words stop Lemon.** "Yeah", "okay" and "mhm" are no wish to speak. The price: a real interruption takes 1.4 s instead of 0.8 s.
+- **Lemon will ring Harshil through ntfy on our own server.** It can ring until he reacts, with "Accept" and "Decline". Rejected: a website
+  notification (one short sound), Telegram (names go through another company). Not built yet.
+- **Who may ring him:** jobs, a CTO and HR at any time. Everybody else needs a name and a reason too. He sees both, and if he declines, Lemon offers a
+  meeting.
+
 ## 2026-12-27, chosen while building. Harshil can change each one.
 
 - **Nemotron runs on the CPU, not on the GPU.** On a GPU it needs its full-size files, 2.4 GB. Trinity's GTX 1650 has 4 GB, and the AI model needs
@@ -67,7 +77,7 @@ Format: the choice, who made it, why, and what we rejected. Newest last.
 - **Voice: Pocket TTS (MIT code, CC BY 4.0 model).** First sound in 0.06 to 0.12 s on one CPU thread, and it can clone a voice.
 - **Turns: LiveKit's small local model.** It hears if a sentence sounds finished. Its licence allows use only with LiveKit Agents.
   The bigger version sends the audio to LiveKit.
-- **Lemon waits 0.55 s before it answers.** With 0.3 s it cut in between "My name is Asha" and "and I work at Acme". The words need about
+- **Lemon waits 0.55 s before it answers, and 1.8 s at most.** With 0.3 s it cut in between "My name is Asha" and "and I work at Acme". The words need about
   0.45 s anyway, so this costs about 0.1 s.
 - **The code says the first sentence, and the caller can't interrupt it.** So nobody misses that Lemon is an AI.
 - **Logs hold times, never words.** Nothing is recorded.

@@ -9,7 +9,14 @@ from contextlib import suppress
 import httpx
 from livekit import rtc
 from livekit.agents import Agent, AgentSession, JobContext, ModelSettings, inference, stt, tts
-from livekit.agents.voice import ConversationItemAddedEvent, UserInputTranscribedEvent, UserStateChangedEvent, room_io
+from livekit.agents.voice import (
+    AgentStateChangedEvent,
+    ConversationItemAddedEvent,
+    UserInputTranscribedEvent,
+    UserStateChangedEvent,
+    room_io,
+)
+from voxlock.livekit import VoxLockFilter
 
 from ..config import Settings
 from ..core import Action, Brain, Do, Role
@@ -26,6 +33,7 @@ STILL_THERE = "Are you there?"
 NO_ANSWER = "I can't hear you. Goodbye!"
 TIME_UP = "We're out of time. Thanks for calling. Goodbye!"
 CARD = "lemon.card"  # the page listens to this name
+A_VOICE = 0.1  # seconds with a pitch. Noise has none, and short real words have about 0.15.
 A_WORD = 0.7  # seconds, with the pause that ends it. A shorter sound is a cough or a click.
 NO_WORDS_AFTER = 1.2  # the ears need about 0.3 s for the last words, so this is late enough
 
@@ -48,6 +56,8 @@ class Call:
     def __init__(self, ctx: JobContext, settings: Settings, brain: Brain, ears: stt.STT, voice: tts.TTS) -> None:
         self._ctx, self._settings = ctx, settings
         self._core = brain.open(Role.CALLER)
+        self._ears = ears
+        self._filter = VoxLockFilter()
         self._tasks: set[asyncio.Task[None]] = set()
         self._ending = False
         self._quiet = 0
@@ -66,14 +76,17 @@ class Call:
                 # "v1-mini" runs on this machine. The other version sends the audio to LiveKit's cloud.
                 "turn_detection": inference.TurnDetector(version="v1-mini"),
                 # The words are ready about 0.45 s after the caller stops, so 0.55 s costs little. With 0.3 s, Lemon
-                # cut in between "My name is Asha" and "and I work at Acme".
-                "endpointing": {"min_delay": 0.55, "max_delay": 2.5},
-                "interruption": {"mode": "vad"},
+                # cut in between "My name is Asha" and "and I work at Acme". The detector often thought that "Tomorrow, 5 pm" goes
+                # on, and waited for all of the longest time. So that one is 1.8 s, not 2.5.
+                "endpointing": {"min_delay": 0.55, "max_delay": 1.8},
+                # Only words stop Lemon, and "mhm" is no word (speech/cut_in.py).
+                "interruption": {"mode": "vad", "min_words": 1},
                 # The core hears a turn once, so it must not get a guess of the turn.
                 "preemptive_generation": {"enabled": False},
             },
         )
         self.session.on("user_state_changed", self._on_user_state)
+        self.session.on("agent_state_changed", self._on_lemon_state)
         self.session.on("user_input_transcribed", self._on_words)
         self.session.on("conversation_item_added", self._on_item)
         ctx.room.on("data_received", self._on_data)
@@ -83,7 +96,13 @@ class Call:
             Speaker(instructions=""),
             room=self._ctx.room,
             # Only audio comes in. When either side leaves, the room is deleted.
-            room_options=room_io.RoomOptions(text_input=False, video_input=False, delete_room_on_close=True),
+            room_options=room_io.RoomOptions(
+                # VoxLock keeps the caller's voice and takes out other people, breath and noise, before anything listens.
+                audio_input=room_io.AudioInputOptions(sample_rate=16_000, noise_cancellation=self._filter),
+                text_input=False,
+                video_input=False,
+                delete_room_on_close=True,
+            ),
             record=False,  # no audio and no transcript leaves this machine
         )
         self._start(self._time_limit())
@@ -107,10 +126,12 @@ class Call:
         """Harshil's free times, from the same address that the site itself uses."""
         if not self._settings.site:
             return
-        caller = await self._ctx.wait_for_participant()
         try:
+            caller = await self._ctx.wait_for_participant()
             async with httpx.AsyncClient(timeout=6) as http:
                 times = (await http.get(f"{self._settings.site}/api/times")).raise_for_status().json()["times"]
+        except RuntimeError:  # the caller left before the line was open
+            return
         except (httpx.HTTPError, ValueError, KeyError) as error:
             log.warning("no free times: %s", type(error).__name__)
             return
@@ -155,11 +176,16 @@ class Call:
         if event.transcript.strip():
             self._words, self._not_clear = True, 0
 
+    def _on_lemon_state(self, event: AgentStateChangedEvent) -> None:
+        if door := getattr(self._ears, "cut_in", None):
+            door.lemon_speaks = event.new_state == "speaking"
+
     async def _answer_no_words(self) -> None:
         """Somebody spoke, and the ears got no words: Hindi, a mumble, a bad line. Silence would feel like a broken call."""
         await asyncio.sleep(NO_WORDS_AFTER)
         busy = self.session.agent_state in ("speaking", "thinking") or self.session.user_state == "speaking"
-        if self._words or busy or self._ending:
+        # Breath and typing also wake the detector, but they have no pitch. They need no answer.
+        if self._words or busy or self._ending or getattr(self._ears, "voiced", A_VOICE) < A_VOICE:
             return
         self._not_clear += 1
         log.info("no words", extra={"in_a_row": self._not_clear})
@@ -190,4 +216,12 @@ class Call:
         wanted = ("transcription_delay", "end_of_turn_delay", "llm_node_ttft", "tts_node_ttfb", "e2e_latency")
         times = {k: round(metrics[k] * 1000) for k in wanted if metrics.get(k) is not None}
         if times:
-            log.info("turn", extra={"role": event.item.role, "ms": times})
+            log.info("turn", extra={"role": event.item.role, "ms": times, "voice_filter": self._filter_state()})
+
+    def _filter_state(self) -> str:
+        """The filter works after it has heard the caller for some seconds. "late" is sound that it had no time for."""
+        caller = self._filter._caller
+        if caller is None or not caller.locked:
+            return "learns the voice"
+        late, caller.missed = caller.missed / max(caller.rate, 1), 0
+        return f"on, {late:.1f} s late"

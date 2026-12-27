@@ -15,6 +15,9 @@ def models(brain: bool) -> None:
 
         download()
 
+    from voxlock import download as voice_filter
+
+    voice_filter()
     s = Settings.from_env()
     engines = language(s.language)
     engines.ears()

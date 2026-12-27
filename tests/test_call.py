@@ -163,3 +163,28 @@ async def test_a_caller_can_interrupt(person):
     assert stopped is not None, "Lemon never stopped"
     print(f"\nLemon stopped {stopped - began:.2f} s after the caller began to talk")
     assert stopped - began < 1.5
+
+
+@within(75)
+async def test_only_words_from_the_caller_stop_lemon(person, voice):
+    """Breath, a cough and a "yeah": Lemon goes on. Other people need real recordings: computer voices fool the voice filter."""
+    from test_cut_in import bump, cough, noise, pcm
+
+    def say(v, text):
+        return np.concatenate([p.numpy() for p in v._model.generate_audio_stream(v._voice, text)])
+
+    yeah, breath = pcm(say(voice, "Yeah."), 0.9), noise(1.2, 300, 5000)
+    breath = pcm(breath * bump(len(breath)), 0.3)
+    await person.quiet(1.2)
+    await person.say("Hi, I'm calling about a job. We need a backend engineer for our team in Pune.")
+    _, end = await person.speak("My name is Asha, and I work at a small company with the name Acme.")
+    await person.answer(end)
+    for sound in (breath, yeah, pcm(cough(), 0.7), breath):
+        person._words = np.concatenate([person._words, sound, np.zeros(person.rate // 2, np.int16)])
+    await asyncio.sleep(9)
+    print("\nThrough all the noise, Lemon said:", *person.lemon[-2:], sep="\n  ")
+    assert "you two can talk" in person.lemon[-1], "the noise stopped Lemon, or Lemon answered it"
+    waited = await person.say("Sorry about that. How are you?")
+    await asyncio.sleep(1)
+    print(f"The caller spoke again, and Lemon answered after {waited:.2f} s: {person.lemon[-1]}")
+    assert "doing great" in person.lemon[-1]

@@ -4,6 +4,7 @@ import asyncio
 import logging
 
 from livekit.agents import AgentServer, JobContext, JobProcess, JobRequest
+from voxlock.livekit import preload as isolate
 
 from ..config import Settings
 from ..core import Brain, LemonBrain, Model, StubBrain
@@ -19,6 +20,7 @@ def quiet_logs() -> None:
     logging.getLogger("lemon").setLevel(logging.INFO)
     logging.getLogger("livekit").addFilter(lambda r: not r.getMessage().startswith("libwebrtc"))
     logging.getLogger("pocket_tts").setLevel(logging.WARNING)
+    logging.getLogger("voxlock").setLevel(logging.INFO)  # it says when the CPU is too slow for it
 
 
 def load(proc: JobProcess) -> None:
@@ -30,6 +32,7 @@ def load(proc: JobProcess) -> None:
     for engine in (ears, voice):
         if hasattr(engine, "warm_up"):
             engine.warm_up()
+    isolate()  # the voice filter, so the first call does not load it
     proc.userdata.update(settings=settings, ears=ears, voice=voice)
 
 

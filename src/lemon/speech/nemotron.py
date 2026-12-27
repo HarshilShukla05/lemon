@@ -1,6 +1,7 @@
 """Lemon's ears: Nemotron turns speech into text while the caller still speaks, on the CPU."""
 
 import asyncio
+import logging
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
@@ -11,12 +12,14 @@ from livekit.agents import DEFAULT_API_CONNECT_OPTIONS, APIConnectOptions, infer
 from livekit.agents.types import NOT_GIVEN, NotGivenOr
 from livekit.agents.utils import AudioBuffer
 
+from .cut_in import CutIn, voiced
 from .names import right_names
 from .short_words import LONGEST, ShortWords
 
 REPO = "csukuangfj2/sherpa-onnx-nemotron-speech-streaming-en-0.6b-560ms-int8-2026-04-25"
 REVISION = "52056fdc070914a48dcd68b31b44d6a6f5b85902"  # pinned: a changed model must be our choice
 FILES = ["encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt"]
+log = logging.getLogger("lemon.ears")
 STEP = 0.56  # it reads this many seconds at once
 
 
@@ -64,6 +67,8 @@ class Nemotron(stt.STT):
             encoder=encoder, decoder=decoder, joiner=joiner, tokens=tokens, num_threads=threads
         )
         self._short = ShortWords()
+        self.cut_in = CutIn()
+        self.voiced = 0.0  # seconds of real voice in the last sound
         self._thread = ThreadPoolExecutor(1, thread_name_prefix="ears")
         self._silence = silence
 
@@ -141,23 +146,42 @@ class _Listening(stt.RecognizeStream):
             voice.end_input()
 
         async def listen() -> None:
+            ears, door = self._stt, self._stt.cut_in
+            work = lambda f, *args: loop.run_in_executor(ears._thread, f, *args)
             sentence: Sentence | None = None
-            said, rate = "", 0
+            said, rate, sound, over_lemon, open_door = "", 0, [], False, False
+
+            async def lets_in(text: str) -> bool:
+                """While Lemon speaks, "mhm" and quiet voices don't get through. While it listens, everything does."""
+                nonlocal open_door
+                if door.lemon_speaks and not open_door:
+                    open_door = await work(door.allows, text, np.concatenate(sound), rate)
+                    return open_door
+                return True
+
             async for event in voice:
                 if event.type is vad.VADEventType.START_OF_SPEECH:
-                    sentence, said = self._stt.sentence(), ""
+                    sentence, said, sound = ears.sentence(), "", []
+                    over_lemon, open_door = door.lemon_speaks, False
                     send(stt.SpeechEvent(kind.START_OF_SPEECH))
                 elif event.type is vad.VADEventType.END_OF_SPEECH and sentence:
+                    ears.voiced = await work(voiced, np.concatenate(sound), rate) if sound else 0.0
                     send(stt.SpeechEvent(kind.END_OF_SPEECH))
-                    text = await loop.run_in_executor(self._stt._thread, sentence.finish, rate)
-                    if text:
+                    text = await work(sentence.finish, rate)
+                    if text and await lets_in(text):
                         send(_words(kind.FINAL_TRANSCRIPT, text))
+                        if not over_lemon and not door.lemon_speaks:
+                            loop.run_in_executor(ears._thread, door.learn, np.concatenate(sound), rate)
+                    elif text:
+                        log.info("not an interruption")
                     sentence = None
                     continue
                 if sentence and event.frames:
                     samples, rate = _samples(event.frames)
-                    text = await loop.run_in_executor(self._stt._thread, sentence.hear, samples, rate)
-                    if text and text != said:
+                    if len(sound) < 400:
+                        sound.append(samples)
+                    text = await work(sentence.hear, samples, rate)
+                    if text and text != said and await lets_in(text):
                         said = text
                         send(_words(kind.INTERIM_TRANSCRIPT, text))
 

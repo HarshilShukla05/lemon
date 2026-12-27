@@ -14,7 +14,7 @@ def call(monkeypatch):
     monkeypatch.setattr(phone, "A_WORD", 0.02)
     c = phone.Call.__new__(phone.Call)
     c._tasks, c._ending, c._quiet, c._not_clear, c._speaks_since, c._words = set(), False, 0, 0, None, False
-    c.said = []
+    c.said, c._ears = [], Event(voiced=1.0)
     c.session = Event(agent_state="listening", user_state="listening", say=c.said.append)
     return c
 
@@ -53,5 +53,11 @@ async def test_a_click_is_not_speech(call):
 
 async def test_a_sound_while_lemon_speaks_is_left_to_livekit(call):
     call.session.agent_state = "speaking"
+    await speak(call)
+    assert call.said == []
+
+
+async def test_breath_needs_no_answer(call):
+    call._ears.voiced = 0.0
     await speak(call)
     assert call.said == []

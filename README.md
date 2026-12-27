@@ -11,6 +11,7 @@ caller, and the page books the meeting. Lemon can't connect a caller to Harshil 
 
 ```
 browser  <--WebRTC-->  call server (LiveKit, Go)  <--WebRTC-->  lemon worker (Python)
+                                                                  front: VoxLock keeps only the caller's voice
                                                                   ears:  Nemotron, and Moonshine for short words
                                                                   turns: LiveKit's local model
                                                                   brain: Qwen3.5 4B, inside the limits of src/lemon/core
@@ -91,5 +92,6 @@ uv run pytest -m "not models and not call"
 
 The voice is [Pocket TTS](https://github.com/kyutai-labs/pocket-tts) by Kyutai (model: CC BY 4.0). The ears are
 [Nemotron streaming](https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b) by NVIDIA (NVIDIA Open Model License) and [Moonshine](https://github.com/moonshine-ai/moonshine) (MIT), in the format of
-[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx). The brain is [Qwen3.5](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF) by Alibaba (Apache 2.0),
+[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx). [VoxLock](https://github.com/arbazsiddiqui/voxlock) (Apache 2.0) isolates the caller's
+voice. The brain is [Qwen3.5](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF) by Alibaba (Apache 2.0),
 served by [llama.cpp](https://github.com/ggml-org/llama.cpp).
