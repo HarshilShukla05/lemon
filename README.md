@@ -2,11 +2,69 @@
 
 Lemon is Harshil Shukla's AI assistant. Its first job is to answer the phone.
 
-A visitor presses the green key on the phone at [harshil.discomp.cloud](https://harshil.discomp.cloud) and talks to Lemon.
-Lemon says that it is an AI, finds out why the person called, and then connects the call to Harshil, books a time, or
-takes a message. The caller never sees Harshil's number.
+A visitor presses the green key on a page, and talks to Lemon in the browser. Everything runs on our own machines with open models: no
+audio goes to an AI company.
 
-**Status: design. No code runs yet.**
+**Status (2026-12-27):** the voice works. It greets, listens, answers, can be interrupted and hangs up. The brain is a stand-in without
+AI, and Lemon can't connect a caller to Harshil yet.
 
-- [docs/design.md](docs/design.md): what it does, how it works, what can go wrong, and the build plan
+```
+browser  <--WebRTC-->  call server (LiveKit, Go)  <--WebRTC-->  lemon worker (Python)
+                                                                  ears:  Moonshine
+                                                                  turns: LiveKit's local model
+                                                                  brain: src/lemon/core
+                                                                  voice: Pocket TTS
+```
+
+- [docs/design.md](docs/design.md): the whole system and the build plan
+- [docs/decisions.md](docs/decisions.md): each choice, and why
 - [docs/learn.md](docs/learn.md): the ideas behind it, and answers to the questions that people will ask
+
+## Run it
+
+You need [uv](https://docs.astral.sh/uv/) and a [LiveKit server](https://docs.livekit.io/transport/self-hosting/local/). No GPU.
+
+```bash
+uv sync && uv run lemon models
+```
+
+```bash
+livekit-server --dev
+```
+
+```bash
+LIVEKIT_URL=ws://127.0.0.1:7880 LIVEKIT_API_KEY=devkey LIVEKIT_API_SECRET=secret uv run lemon worker
+```
+
+The page is `/call/` in the portfolio repo.
+
+| Setting | Default | |
+|---|---|---|
+| `LEMON_LANGUAGE` | `en` | A key of `LANGUAGES` in `src/lemon/speech/__init__.py` |
+| `LEMON_VOICE` | `alba` | A voice of Pocket TTS, or a file made with `lemon clone` |
+| `LEMON_MAX_CALLS` | `1` | Calls at the same time on this machine |
+| `LEMON_MAX_CALL_SECONDS` | `300` | |
+| `LEMON_SILENCE_SECONDS` | `12` | Then Lemon asks "Are you still there?", and the second time it hangs up |
+
+## Use your own voice
+
+Accept the terms of [Pocket TTS](https://huggingface.co/kyutai/pocket-tts) once, sign in with `uv run hf auth login`, and then:
+
+```bash
+uv run lemon clone my-voice.wav harshil.safetensors
+```
+
+Clone only your own voice. Recordings and voice files stay out of Git.
+
+## Test
+
+```bash
+uv run pytest -m "not models and not call"
+```
+
+`-m models` runs the real speech models. `-m call -s` phones a running server and worker (with `LEMON_MAX_CALLS=2`) and speaks to Lemon.
+
+## Credits
+
+The voice is [Pocket TTS](https://github.com/kyutai-labs/pocket-tts) by Kyutai (model: CC BY 4.0). The ears are
+[Moonshine](https://github.com/moonshine-ai/moonshine) (MIT for English), in the format of [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).
