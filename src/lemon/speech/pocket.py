@@ -6,11 +6,16 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-import torch
+import numpy as np
 from livekit.agents import DEFAULT_API_CONNECT_OPTIONS, APIConnectOptions, tts, utils
 from pocket_tts import TTSModel
 
+from .pace import Pace
+
 VOICE_FILE = ".safetensors"
+# Harshil wants it lively. More freedom gives more melody: 5.7 semitones here, 3.7 with the model's own setting of 0.3.
+FREEDOM = 0.9
+SPEED = 1.1  # the model speaks 154 words a minute
 # Words that the voice says wrong, and the spelling that makes it say them right. The caller still reads the real word.
 # Harshil chose this one by ear: with the real spelling, the end of his name got lost.
 SOUNDS_LIKE = {"Harshil": "Harshill"}
@@ -30,7 +35,7 @@ class Pocket(tts.TTS):
             raise ValueError(f"'{voice}' is not a saved voice. Make one with: lemon clone {voice} my-voice{VOICE_FILE}")
         if saved and not path.is_file():
             raise FileNotFoundError(f"There is no voice at {path}")
-        self._model = TTSModel.load_model(language=language)
+        self._model = TTSModel.load_model(language=language, temp=FREEDOM)
         super().__init__(
             capabilities=tts.TTSCapabilities(streaming=False), sample_rate=self._model.sample_rate, num_channels=1
         )
@@ -71,13 +76,18 @@ class _Sentence(tts.ChunkedStream):
         )
         loop, stop = asyncio.get_running_loop(), threading.Event()
 
+        def send(sound: np.ndarray) -> None:
+            if len(sound):
+                pcm = (sound.clip(-1, 1) * 32767).astype(np.int16).tobytes()
+                loop.call_soon_threadsafe(output_emitter.push, pcm)
+
         def speak() -> None:
-            text = for_the_ear(self._input_text)
+            text, pace = for_the_ear(self._input_text), Pace(self._tts.sample_rate, SPEED)
             for piece in self._tts._model.generate_audio_stream(self._tts._voice, text, stop=stop):
                 if stop.is_set():
                     return
-                pcm = (piece.clamp(-1, 1) * 32767).to(torch.int16).numpy().tobytes()
-                loop.call_soon_threadsafe(output_emitter.push, pcm)
+                send(pace.push(piece.numpy()))
+            send(pace.finish())
 
         try:
             await loop.run_in_executor(self._tts._thread, speak)

@@ -10,7 +10,7 @@ AI, and Lemon can't connect a caller to Harshil yet.
 
 ```
 browser  <--WebRTC-->  call server (LiveKit, Go)  <--WebRTC-->  lemon worker (Python)
-                                                                  ears:  Nemotron
+                                                                  ears:  Nemotron, and Moonshine for short words
                                                                   turns: LiveKit's local model
                                                                   brain: src/lemon/core
                                                                   voice: Pocket TTS
@@ -77,5 +77,5 @@ uv run pytest -m "not models and not call"
 ## Credits
 
 The voice is [Pocket TTS](https://github.com/kyutai-labs/pocket-tts) by Kyutai (model: CC BY 4.0). The ears are
-[Nemotron streaming](https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b) by NVIDIA (NVIDIA Open Model License), in the format of
+[Nemotron streaming](https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b) by NVIDIA (NVIDIA Open Model License) and [Moonshine](https://github.com/moonshine-ai/moonshine) (MIT), in the format of
 [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).
