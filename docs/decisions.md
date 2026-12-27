@@ -56,6 +56,11 @@ Format: the choice, who made it, why, and what we rejected. Newest last.
   answer. Now Lemon stops when the caller leaves, and a new call waits up to 5 seconds for the line.
 - **Two loaded processes wait, not one.** One takes the call, and the other is there for the next caller. The next one loads after the call, because
   loading would take the CPU from the voice. The price is more memory.
+- **The page books, not Lemon.** The caller chooses a time by voice and types the email on the call page, because a wrong letter sends the invite to a
+  stranger. The page uses the site's own `/api/book`, so trinity needs no key for the calendar and never sees the email. Decided by Harshil.
+- **Plain code finds the time.** The model never sees the calendar, so it can't invent a free slot. Code reads "five" or "Tuesday evening" and offers
+  at most three times, in the time zone of the caller's browser.
+- **The ears get a list of names.** They wrote "Harshil" in about ten ways, and Lemon then didn't know who the caller wanted.
 - **One call at a time.** With Nemotron, two calls at once on 4 CPU cores made answers slow (1.6 to 2.1 s of silence), and Lemon cut a sentence in two.
   A second caller hears that Lemon is busy, and that is better than two bad calls. `LEMON_MAX_CALLS` changes it on a stronger machine.
 - **The ears work only while somebody speaks.** A small detector wakes them, so silence costs almost nothing.

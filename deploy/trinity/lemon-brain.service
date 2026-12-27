@@ -15,6 +15,7 @@ ExecStart=@HOME@/lemon/.venv/bin/lemon brain
 Restart=always
 RestartSec=5
 CPUWeight=900
+OOMScoreAdjust=-200
 MemoryMax=5G
 
 # It reads what strangers say, so it has no internet and writes nothing outside its own temporary folder.

@@ -1,16 +1,18 @@
 """One phone call, from the greeting to the end."""
 
 import asyncio
+import json
 import logging
 from collections.abc import AsyncIterable, AsyncIterator
 from contextlib import suppress
 
+import httpx
 from livekit import rtc
 from livekit.agents import Agent, AgentSession, JobContext, ModelSettings, inference, stt, tts
 from livekit.agents.voice import ConversationItemAddedEvent, UserInputTranscribedEvent, UserStateChangedEvent, room_io
 
 from ..config import Settings
-from ..core import Action, Brain, Role
+from ..core import Action, Brain, Do, Role
 from .bridge import CoreModel
 
 log = logging.getLogger("lemon.call")
@@ -23,6 +25,7 @@ ONLY_ENGLISH = "Sorry, I only speak English for now!"
 STILL_THERE = "Are you there?"
 NO_ANSWER = "I can't hear you. Goodbye!"
 TIME_UP = "We're out of time. Thanks for calling. Goodbye!"
+CARD = "lemon.card"  # the page listens to this name
 A_WORD = 0.7  # seconds, with the pause that ends it. A shorter sound is a cough or a click.
 NO_WORDS_AFTER = 1.2  # the ears need about 0.3 s for the last words, so this is late enough
 
@@ -44,16 +47,18 @@ class Speaker(Agent):
 class Call:
     def __init__(self, ctx: JobContext, settings: Settings, brain: Brain, ears: stt.STT, voice: tts.TTS) -> None:
         self._ctx, self._settings = ctx, settings
+        self._core = brain.open(Role.CALLER)
         self._tasks: set[asyncio.Task[None]] = set()
         self._ending = False
         self._quiet = 0
+        self._typing = False  # the card is on the screen. People don't talk while they type an email.
         self._not_clear = 0  # how many times in a row the ears got a voice but no words
         self._speaks_since: float | None = None
         self._words = False
         self.session = AgentSession(
             stt=ears,
             tts=voice,
-            llm=CoreModel(brain.open(Role.CALLER), self._do),
+            llm=CoreModel(self._core, self._do),
             vad=inference.VAD(min_silence_duration=0.35),
             user_away_timeout=settings.silence_seconds,
             tts_text_transforms=None,  # the core removes symbols, and a filter could cut a sentence into pieces
@@ -71,6 +76,7 @@ class Call:
         self.session.on("user_state_changed", self._on_user_state)
         self.session.on("user_input_transcribed", self._on_words)
         self.session.on("conversation_item_added", self._on_item)
+        ctx.room.on("data_received", self._on_data)
 
     async def run(self) -> None:
         await self.session.start(
@@ -81,6 +87,7 @@ class Call:
             record=False,  # no audio and no transcript leaves this machine
         )
         self._start(self._time_limit())
+        self._start(self._free_times())
         await self.session.say(WHO, allow_interruptions=False)
         if not self._ending:
             self.session.say(ASK)
@@ -90,9 +97,40 @@ class Call:
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
 
-    def _do(self, action: Action) -> None:
-        if action is Action.END_CALL:
+    def _do(self, step: Do) -> None:
+        if step.action is Action.END_CALL:
             self._start(self._end())
+        elif step.action is Action.BOOK:
+            self._start(self._to_screen({"at": step.at, "name": step.name}))
+
+    async def _free_times(self) -> None:
+        """Harshil's free times, from the same address that the site itself uses."""
+        if not self._settings.site:
+            return
+        caller = await self._ctx.wait_for_participant()
+        try:
+            async with httpx.AsyncClient(timeout=6) as http:
+                times = (await http.get(f"{self._settings.site}/api/times")).raise_for_status().json()["times"]
+        except (httpx.HTTPError, ValueError, KeyError) as error:
+            log.warning("no free times: %s", type(error).__name__)
+            return
+        self._core.free_times(times, caller.attributes.get("zone"))
+
+    async def _to_screen(self, card: dict) -> None:
+        """The page shows the time, asks for the email and books it. So the email never passes through Lemon."""
+        self._typing = True
+        await self._ctx.room.local_participant.publish_data(json.dumps(card), reliable=True, topic=CARD)
+
+    def _on_data(self, packet: rtc.DataPacket) -> None:
+        """The page says how the booking went. A caller could fake this, but then only they hear a wrong sentence."""
+        if packet.topic != CARD or self._ending:
+            return
+        self._typing = False
+        ok = packet.data == b"booked"
+        log.info("booking", extra={"ok": ok})
+        self.session.say(self._core.booked(ok))
+        if not ok:
+            self._start(self._free_times())  # somebody else took it, so the list is old
 
     def caller_left(self) -> None:
         """LiveKit would play Lemon's last sentences to nobody, and the line would stay busy for seconds."""
@@ -139,7 +177,7 @@ class Call:
             if now - self._speaks_since >= A_WORD:
                 self._start(self._answer_no_words())
             self._speaks_since = None
-        if event.new_state == "away" and not self._ending:
+        if event.new_state == "away" and not self._ending and not self._typing:
             self._quiet += 1
             if self._quiet == 1:
                 self.session.say(STILL_THERE)

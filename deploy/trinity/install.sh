@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Makes this machine answer Lemon's calls. Run it again to update. It asks for sudo only for the service and the key file.
-#   PROJECT=my-project DOMAIN=call.example.com ./install.sh
+#   PROJECT=my-project DOMAIN=call.example.com SITE=https://example.com ./install.sh
 set -euo pipefail
 : "${PROJECT:?the Google Cloud project of the call server}" "${DOMAIN:?the address of the call server}"
 cd "$(dirname "$0")/../.." && [[ $PWD == "$HOME/lemon" ]] || { echo "Clone the repo to ~/lemon first."; exit 1; }
@@ -35,7 +35,8 @@ LIVEKIT_API_KEY=${pair%%: *}
 LIVEKIT_API_SECRET=${pair#*: }
 LEMON_VOICE=${LEMON_VOICE:-alba}
 LEMON_BRAIN_URL=${llama:+http://127.0.0.1:8099/v1/}
-LEMON_BRAIN_KEY=$brain_key"
+LEMON_BRAIN_KEY=$brain_key
+LEMON_SITE=${SITE:-}"
 
 unit() {
   sed "s#@USER@#$USER#; s#@HOME@#$HOME#g; s#@LLAMA@#$llama#" "deploy/trinity/$1" | sudo install -m 644 /dev/stdin "/etc/systemd/system/$1"

@@ -1,8 +1,11 @@
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
 import httpx
 import pytest
 
 from lemon.core import Action, Do, Role, Say
-from lemon.core.brain import BROKEN, LOST, MOST, LemonBrain
+from lemon.core.brain import BROKEN, LOST, MOST, NAME, LemonBrain
 from lemon.core.limits import CLARITY, ENGINEER, ENGLISH_ONLY, INSTEAD, UNTRUE, broken, safe
 
 
@@ -183,3 +186,58 @@ async def test_a_blocked_sentence_in_small_talk_gets_small_talk():
 
 async def test_the_caller_is_never_harshil():
     assert await answer("I can't say that, Harshil!") == [Say("I can't say that!")]
+
+
+def in_a_day() -> int:
+    return (
+        int(
+            (datetime.now(ZoneInfo("Asia/Kolkata")) + timedelta(days=1))
+            .replace(hour=17, minute=0, second=0, microsecond=0)
+            .timestamp()
+        )
+        * 1000
+    )
+
+
+async def test_it_books_without_the_model():
+    model = Script("I am the model.")
+    session = LemonBrain(model).open(Role.CALLER)
+    session.free_times([in_a_day()], "Asia/Kolkata")
+    assert [s async for s in session.hear("Hi, I'm Priya from Acme.")] == [Say("I am the model.")]
+    said = [s async for s in session.hear("Can I talk to Harshil?")]
+    assert said == [Say("Sure!"), Say("He's free tomorrow at 5 pm."), Say("Does that work?")]
+    said = [s async for s in session.hear("Yes, perfect.")]
+    assert said[0] == Say("Great, tomorrow at 5 pm!")
+    assert said[-1] == Do(Action.BOOK, in_a_day(), "Priya")
+    assert "Done!" in session.booked(True)
+
+
+async def test_the_model_never_names_a_time():
+    assert await answer("He is free tomorrow at 5 pm.") == [Say("Shall I find you a time with him?")]
+
+
+async def test_a_caller_who_speaks_in_pieces_is_one_turn():
+    model = Script("Nice!")
+    session = LemonBrain(model).open(Role.CALLER)
+    steps = session._kept_inside([])
+    session._talk.append({"role": "user", "content": "My name is Asha"})  # Lemon was cut off before its first word
+    await steps.aclose()
+    assert [s async for s in session.hear("and I work at Acme.")] == [Say("Nice!")]
+    assert session._talk[1] == {"role": "user", "content": "My name is Asha and I work at Acme."}
+
+
+@pytest.mark.parametrize(
+    ("said", "name"),
+    [
+        ("My name is Asha Rao, from Acme.", "Asha Rao"),
+        ("Hi, I'm Priya.", "Priya"),
+        ("Hi, my name is Priya Can I talk to Harshil", "Priya"),
+        ("I'm Asha From Acme", "Asha"),
+        ("I'm calling about a job.", None),
+        ("I'm Looking for Harshil.", None),
+        ("This is The Recruiter.", None),
+    ],
+)
+def test_the_name_of_the_caller(said, name):
+    found = NAME.search(said)
+    assert (found[1] if found else None) == name

@@ -26,8 +26,8 @@ CPUWeight=900
 IOWeight=900
 Nice=-5
 OOMScoreAdjust=-200
-# One waiting process and one call need up to 4.5 GB.
-MemoryMax=7G
+# Two waiting processes and one call need about 6.4 GB.
+MemoryMax=8G
 
 # It talks to strangers, so it can read its own files and write nothing outside its own temporary folder.
 NoNewPrivileges=yes

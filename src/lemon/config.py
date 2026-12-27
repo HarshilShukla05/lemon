@@ -13,6 +13,8 @@ class Settings:
     """The language model's address, in the OpenAI format. Without one, Lemon uses fixed sentences."""
     brain_model: str = "local"
     brain_key: str = field(default="none", repr=False)
+    site: str = ""
+    """The site with /api/times and /call/, such as https://example.com. Without it, Lemon can't offer a time."""
     max_calls: int = 1
     max_call_seconds: float = 300
     silence_seconds: float = 12
@@ -27,6 +29,7 @@ class Settings:
             brain_url=e.get("LEMON_BRAIN_URL", cls.brain_url),
             brain_model=e.get("LEMON_BRAIN_MODEL", cls.brain_model),
             brain_key=e.get("LEMON_BRAIN_KEY", "none"),
+            site=e.get("LEMON_SITE", cls.site).rstrip("/"),
             max_calls=int(e.get("LEMON_MAX_CALLS", cls.max_calls)),
             max_call_seconds=float(e.get("LEMON_MAX_CALL_SECONDS", cls.max_call_seconds)),
             silence_seconds=float(e.get("LEMON_SILENCE_SECONDS", cls.silence_seconds)),

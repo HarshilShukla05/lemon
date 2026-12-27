@@ -59,6 +59,7 @@ uv run lemon bench
 | `LEMON_BRAIN_URL` | none | A language model with the OpenAI API. Without one, Lemon uses fixed sentences |
 | `LEMON_BRAIN_MODEL` | `local` | Its name, if the server has more than one |
 | `LEMON_LLAMA` | found by itself | The command that starts llama.cpp's server, for `lemon brain` |
+| `LEMON_SITE` | none | The site with `/api/times`. With it, Lemon offers free times, and the page books one |
 | `LEMON_MAX_CALLS` | `1` | Calls at the same time on this machine |
 | `LEMON_MAX_CALL_SECONDS` | `300` | |
 | `LEMON_SILENCE_SECONDS` | `12` | Then Lemon asks "Are you still there?", and the second time it hangs up |

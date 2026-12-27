@@ -19,18 +19,21 @@ ALWAYS = {
 }
 HINDI = re.compile(r"\b(haan|nahi|nahin|hai|hain|hoon|kya|zaroor|aap|baat)\b", re.IGNORECASE)
 ENGLISH_ONLY = "Sorry, I only speak English for now!"
-INSTEAD = "That one is for Harshil himself. You can pick a time with him on the site."
+INSTEAD = "That one is for Harshil himself. Shall I find you a time with him?"
 A_DAY = r"(daily|(a|per|every|each) day)"
 UNTRUE = "untrue"
 # A small model mixes facts up. For each trap: how it must appear, and the true sentence that replaces a wrong one.
 ENGINEER = "He has a degree in mechanical engineering, and he works in software."
 CLARITY = "He builds the backend of Clarity, an app to talk by chat, voice or video."
 TRUTHS = {
-    r"10 million": (
-        rf"10 million (\w+ ){{0,2}}downloads?\b(?! {A_DAY})|downloaded .*10 million times",
+    r"(10|ten) million": (
+        rf"(10|ten) million (\w+ ){{0,2}}downloads?\b(?! {A_DAY})|downloaded .*(10|ten) million times",
         "Clarity, the app he works on, has over 10 million downloads.",
     ),
-    r"7 million": (rf"7 million .*events?\b.*\b{A_DAY}", "His team's Bifrost delivers over 7 million events a day."),
+    r"(7|seven) million": (
+        rf"(7|seven) million .*events?\b.*\b{A_DAY}",
+        "His team's Bifrost delivers over 7 million events a day.",
+    ),
     r"1,?000\b": (r"1,?000 (\w+ )?videos", "People have used Clerk on over 1,000 videos."),
     r"\bmechanical engineer\b": (r"\bnot a mechanical engineer\b", ENGINEER),
     r"\b(he|harshil)( \w+)? (built|made|created|wrote) (the backend (for|of) )?bifrost\b": (
@@ -41,9 +44,11 @@ TRUTHS = {
         r"backend (for|of|at|behind) clarity",
         CLARITY,
     ),
+    # Only booking.py knows the calendar.
+    r"\b(at|around|by|for) \d{1,2}(:\d\d)? ?[ap]\.?m\b": (r"$^", "Shall I find you a time with him?"),
     r"\balways (free|available)\b": (
         r"$^",
-        "His free times are on the site: every day after 4 pm, or on Sunday, India time.",
+        "He talks to people every day after 4 pm and on Sunday, India time. Shall I find you a time with him?",
     ),
 }
 # A bare "Yes!" to one of these questions is wrong, and the sentence alone doesn't show it.

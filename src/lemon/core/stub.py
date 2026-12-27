@@ -12,6 +12,12 @@ class StubSession:
     def __init__(self) -> None:
         self._turn = 0
 
+    def free_times(self, times: list[int], zone: str | None) -> None:
+        pass
+
+    def booked(self, ok: bool) -> str:
+        return "You're booked!" if ok else "That didn't work. Please try it on the site."
+
     async def hear(self, text: str) -> AsyncIterator[Say | Do]:
         words = text.lower()
         self._turn += 1

@@ -5,11 +5,11 @@ from typing import Any
 
 from livekit.agents import APIConnectOptions, llm, utils
 
-from ..core import Action, Do, Say, Session
+from ..core import Do, Say, Session
 
 
 class CoreModel(llm.LLM):
-    def __init__(self, session: Session, do: Callable[[Action], None]) -> None:
+    def __init__(self, session: Session, do: Callable[[Do], None]) -> None:
         super().__init__()
         self._core, self._do = session, do
 
@@ -47,4 +47,4 @@ class _Answer(llm.LLMStream):
                 delta = llm.ChoiceDelta(role="assistant", content=f"{step.text} ")
                 self._event_ch.send_nowait(llm.ChatChunk(id=id, delta=delta))
             elif isinstance(step, Do):
-                self._llm._do(step.action)
+                self._llm._do(step)
