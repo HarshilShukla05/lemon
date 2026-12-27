@@ -10,6 +10,7 @@ dependencies = [
     "pocket-tts==4.0.1",       # the voice
     "sherpa-onnx==2.0.4",      # runs the ears (Nemotron)
     "huggingface-hub>=1.0",    # downloads the models
+    "httpx>=0.28",             # talks to the language model
     "numpy>=2",
     "torch>=2.5",
     "tokenizers>=0.21,<1",     # pocket-tts 4.0.1 breaks with tokenizers 1.0

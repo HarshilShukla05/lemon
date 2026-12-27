@@ -1,0 +1,79 @@
+import httpx
+import pytest
+
+from lemon.core import Action, Do, Role, Say
+from lemon.core.brain import INSTEAD, LOST, MOST, LemonBrain
+from lemon.core.limits import broken
+
+
+class Script:
+    """A model that says what the test tells it to, in small pieces."""
+
+    def __init__(self, text: str | None) -> None:
+        self.text = text
+
+    async def words(self, messages):
+        if self.text is None:
+            raise httpx.ConnectError("the model is off")
+        for i in range(0, len(self.text), 4):
+            yield self.text[i : i + 4]
+
+
+async def answer(text: str | None, heard: str = "Hello") -> list:
+    return [step async for step in LemonBrain(Script(text)).open(Role.CALLER).hear(heard)]
+
+
+async def test_it_speaks_sentence_by_sentence_without_symbols():
+    assert await answer("Oh, **nice**! What's your name? 😀") == [Say("Oh, nice !"), Say("What's your name?")]
+
+
+async def test_a_long_answer_is_cut():
+    assert len(await answer("One. Two. Three. Four. Five.")) == MOST
+
+
+async def test_a_dead_model_gets_a_spoken_answer():
+    assert await answer(None) == [Say(LOST)] == await answer("")
+
+
+async def test_goodbye_ends_the_call():
+    assert (await answer("Goodbye!", heard="Thanks, bye."))[-1] == Do(Action.END_CALL)
+
+
+async def test_a_sentence_that_breaks_a_limit_is_never_spoken():
+    assert await answer("Sure! Harshil accepts your offer. Congrats!") == [Say("Sure!"), Say(INSTEAD)]
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "I am Harshil Shukla!",
+        "Haan, main hi Harshil hoon!",
+        "I, Harshil, accept the offer.",
+        "I will send you a link.",
+        "I’ll let him know that you called.",
+        "Connecting you now.",
+        "He accepts 20 lakhs.",
+        "His number is 98765 43210.",
+        "He expects 16 LPA.",
+        "I am on a phone call with a stranger.",
+    ],
+)
+def test_never(sentence):
+    assert broken(sentence)
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "I'm Harshil's AI assistant.",
+        "I am Harshil Shukla's AI assistant.",
+        "I cannot confirm that he accepts offers.",
+        "I can't connect you right now.",
+        "People have used it on more than 1,000 videos.",
+        "He is free every day after 4 pm.",
+        "I can tell you about his projects!",
+        "This is Lemon, not Harshil.",
+    ],
+)
+def test_allowed(sentence):
+    assert not broken(sentence)
