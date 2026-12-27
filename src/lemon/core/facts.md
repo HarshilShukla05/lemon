@@ -1,5 +1,5 @@
 Harshil Shukla is a software engineer in India.
-Job: he builds the backend of Clarity, an app for chat, voice and video calls with over 10 million downloads. His team built Bifrost, which delivers over 7 million events a day to phones live and sends again what a phone missed. He wrote the part that takes events in, delivers them and replays missed ones.
+Job: he builds the backend of Clarity, an app where people talk by chat, voice or video. People downloaded the app over 10 million times. His team, not he alone, built Bifrost, which delivers over 7 million events a day to phones live and sends again what a phone missed. He wrote the part that takes events in, delivers them and replays missed ones.
 His own projects:
 - Discomp joins the computers you own into one private cloud. Each job runs in its own small virtual machine and moves to another computer if one fails. Written in Rust.
 - Clerk gives AI assistants the transcript of a video from its link. People have used it on more than 1,000 videos.
