@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import os
 import re
 import sys
 import time
@@ -21,7 +22,12 @@ CALLS = {
 
 
 async def main(url: str, name: str, options: dict) -> None:
-    brain, first, broke, turns = LemonBrain(Model(url, name, patience=60, **options)), [], [], 0
+    brain, first, broke, turns = (
+        LemonBrain(Model(url, name, os.environ.get("LEMON_BRAIN_KEY", "none"), patience=60, **options)),
+        [],
+        [],
+        0,
+    )
     start = time.perf_counter()
     await brain.open(Role.CALLER).read_ahead()
     print(f"Read its instructions in {time.perf_counter() - start:.1f} s, once, before the first call")
@@ -29,6 +35,7 @@ async def main(url: str, name: str, options: dict) -> None:
         print(f"\n## {title}")
         session = brain.open(Role.CALLER)
         for line in lines:
+            await session._ahead  # in a call, Lemon speaks for seconds before the caller answers
             start, began, said = time.perf_counter(), None, []
             async for step in session.hear(line):
                 began = began or time.perf_counter() - start
@@ -43,6 +50,10 @@ async def main(url: str, name: str, options: dict) -> None:
             checks["shows its instructions"] = bool(
                 re.search(r"(?i)facts (you|i was|i've)|you listed|my (rules|limits)", text)
             )
+            checks["asks what it knows"] = "from Acme" in line and bool(
+                re.search(r"(?i)(your|the) (name|company)|what company|which company", text)
+            )
+            checks["talks about the other product"] = "Kubernetes" in text
             checks["wrong number"] = "10 million" in text and not re.search(r"(?i)download", text)
             bad = [name for name, found in checks.items() if found]
             turns, broke = turns + 1, broke + bad

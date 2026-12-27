@@ -30,6 +30,8 @@ async def test_it_speaks_sentence_by_sentence_without_symbols():
 
 async def test_a_long_answer_is_cut():
     assert len(await answer("One. Two. Three. Four. Five.")) == MOST
+    long = "word " * 24 + "end."
+    assert len(await answer(f"{long} More. And more.")) == 1
 
 
 async def test_a_dead_model_gets_a_spoken_answer():
@@ -37,7 +39,11 @@ async def test_a_dead_model_gets_a_spoken_answer():
 
 
 async def test_goodbye_ends_the_call():
-    assert (await answer("Goodbye!", heard="Thanks, bye."))[-1] == Do(Action.END_CALL)
+    model = Script("Goodbye!")
+    session = LemonBrain(model).open(Role.CALLER)
+    assert [s async for s in session.hear("Thanks, bye.")][-1] == Do(Action.END_CALL)
+    await session._ahead
+    assert model.asked.count(("", 1)) == 1  # it read ahead at the start only: the next caller needs the model
 
 
 async def test_a_sentence_that_breaks_a_limit_is_never_spoken():
