@@ -10,6 +10,8 @@ g() { gcloud --project "$PROJECT" --quiet "$@"; }
 have() { g "$@" >/dev/null 2>&1; }
 
 g services enable compute.googleapis.com secretmanager.googleapis.com iap.googleapis.com
+# In a new project, a service that was just turned on can refuse for a minute or two.
+for _ in $(seq 20); do have secrets list && have compute networks list && break; sleep 10; done
 
 # The key that signs the tickets. It is made here once, and it lives only in Secret Manager.
 if ! have secrets describe livekit-keys; then

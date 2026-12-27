@@ -1,0 +1,42 @@
+# Lemon's worker on a machine at home. install.sh fills in @USER@ and @HOME@.
+[Unit]
+Description=Lemon, answers the calls
+Documentation=https://github.com/HarshilShukla05/lemon
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+User=@USER@
+WorkingDirectory=@HOME@/lemon
+# The address and the key of the call server. Only root can read this file.
+EnvironmentFile=/etc/lemon/worker.env
+# The models are on the disk already. A start must not wait for a download.
+Environment=HF_HUB_OFFLINE=1
+ExecStart=@HOME@/lemon/.venv/bin/lemon worker
+# After a power cut or a crash, it comes back by itself.
+Restart=always
+RestartSec=5
+# On a stop, a running call may finish first (5 minutes is the longest call).
+TimeoutStopSec=330
+KillMode=mixed
+
+# A call can't wait. When the CPU is full, Lemon gets nine times the share of a CI job.
+CPUWeight=900
+IOWeight=900
+Nice=-5
+OOMScoreAdjust=-200
+MemoryMax=5G
+
+# It talks to strangers, so it can read its own files and write nothing outside its own temporary folder.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+InaccessiblePaths=-@HOME@/.ssh -@HOME@/.config/gcloud -@HOME@/.aws -@HOME@/.claude
+
+[Install]
+WantedBy=multi-user.target
