@@ -11,6 +11,7 @@ from livekit.agents import DEFAULT_API_CONNECT_OPTIONS, APIConnectOptions, infer
 from livekit.agents.types import NOT_GIVEN, NotGivenOr
 from livekit.agents.utils import AudioBuffer
 
+from .names import right_names
 from .short_words import LONGEST, ShortWords
 
 REPO = "csukuangfj2/sherpa-onnx-nemotron-speech-streaming-en-0.6b-560ms-int8-2026-04-25"
@@ -113,6 +114,7 @@ def _samples(buffer: AudioBuffer) -> tuple[np.ndarray, int]:
 
 
 def _words(kind: stt.SpeechEventType, text: str) -> stt.SpeechEvent:
+    text = right_names(text)
     return stt.SpeechEvent(type=kind, alternatives=[stt.SpeechData(language="en", text=text)] if text else [])
 
 
