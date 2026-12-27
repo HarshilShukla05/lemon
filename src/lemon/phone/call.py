@@ -3,6 +3,7 @@
 import asyncio
 import logging
 from collections.abc import AsyncIterable, AsyncIterator
+from contextlib import suppress
 
 from livekit import rtc
 from livekit.agents import Agent, AgentSession, JobContext, ModelSettings, inference, stt, tts
@@ -81,7 +82,8 @@ class Call:
         )
         self._start(self._time_limit())
         await self.session.say(WHO, allow_interruptions=False)
-        self.session.say(ASK)
+        if not self._ending:
+            self.session.say(ASK)
 
     def _start(self, work) -> None:
         task = asyncio.create_task(work)
@@ -91,6 +93,12 @@ class Call:
     def _do(self, action: Action) -> None:
         if action is Action.END_CALL:
             self._start(self._end())
+
+    def caller_left(self) -> None:
+        """LiveKit would play Lemon's last sentences to nobody, and the line would stay busy for seconds."""
+        self._ending = True
+        with suppress(RuntimeError):  # the session is closed already
+            self.session.interrupt(force=True)
 
     async def _end(self, last_words: str | None = None) -> None:
         if self._ending:

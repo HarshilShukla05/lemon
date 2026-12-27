@@ -52,6 +52,10 @@ Format: the choice, who made it, why, and what we rejected. Newest last.
   says "Sorry, I didn't catch that. Once more?", then that it speaks only English, and then it stops asking.
 - **A second small model hears short words.** Nemotron lost a lone "Bye" every time. Moonshine reads sounds under two seconds in 0.03 s, and the one
   that heard more words wins.
+- **A hang-up frees the line in about 2 seconds.** LiveKit kept playing Lemon's last sentences to nobody, and somebody who called again at once got no
+  answer. Now Lemon stops when the caller leaves, and a new call waits up to 5 seconds for the line.
+- **Two loaded processes wait, not one.** One takes the call, and the other is there for the next caller. The next one loads after the call, because
+  loading would take the CPU from the voice. The price is more memory.
 - **One call at a time.** With Nemotron, two calls at once on 4 CPU cores made answers slow (1.6 to 2.1 s of silence), and Lemon cut a sentence in two.
   A second caller hears that Lemon is busy, and that is better than two bad calls. `LEMON_MAX_CALLS` changes it on a stronger machine.
 - **The ears work only while somebody speaks.** A small detector wakes them, so silence costs almost nothing.
